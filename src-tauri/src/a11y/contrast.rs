@@ -50,10 +50,10 @@ pub struct Estimate {
     pub text_height: Option<u32>,
 }
 
-/// Minimum share of the box a colour must cover to count as the text colour.
-const MIN_FG_SHARE: f64 = 0.02;
 /// Below this background share the background isn't uniform enough to trust.
 const UNIFORM_BG_SHARE: f64 = 0.5;
+/// A ratio this close under the threshold is reported "to review".
+const NEAR_THRESHOLD: f64 = 0.15;
 
 type Key = (u8, u8, u8);
 
@@ -62,87 +62,128 @@ fn key(p: [u8; 4]) -> Key {
     (p[0] >> 3, p[1] >> 3, p[2] >> 3)
 }
 
-/// One clustering pass over a rectangle: the most frequent colour is the
-/// background, the colour with the highest contrast against it (among those
-/// covering a meaningful share) is the text. Returns the text colour's key
-/// too, so the caller can locate the text pixels.
-fn estimate_rect(img: &RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32) -> Option<(Estimate, Key)> {
-    if x1 <= x0 || y1 <= y0 {
-        return None;
+/// The rectangle of a filled shape inside `[x0,x1) × [y0,y1)`, when the box
+/// has a margin: a colour along the whole edge that is absent from a large
+/// inner block (≥ 40 % of the box).
+fn inner_shape(
+    img: &RgbaImage,
+    x0: u32,
+    y0: u32,
+    x1: u32,
+    y1: u32,
+) -> Option<((u32, u32, u32, u32), Key)> {
+    // Most frequent colour on the box's 1-px border.
+    let mut edge: HashMap<Key, u32> = HashMap::new();
+    for x in x0..x1 {
+        *edge.entry(key(img.get_pixel(x, y0).0)).or_default() += 1;
+        *edge.entry(key(img.get_pixel(x, y1 - 1).0)).or_default() += 1;
     }
-    // Sample at most ~40k pixels.
-    let area = ((x1 - x0) * (y1 - y0)) as f64;
-    let step = ((area / 40_000.0).sqrt().ceil() as u32).max(1);
-
-    // Bucket by key, keep the true average per bucket.
-    let mut buckets: HashMap<Key, (u64, [u64; 3])> = HashMap::new();
-    let mut total = 0u64;
-    let mut y = y0;
-    while y < y1 {
-        let mut x = x0;
-        while x < x1 {
-            let p = img.get_pixel(x, y).0;
-            let e = buckets.entry(key(p)).or_insert((0, [0; 3]));
-            e.0 += 1;
-            for (sum, c) in e.1.iter_mut().zip(p) {
-                *sum += c as u64;
-            }
-            total += 1;
-            x += step;
-        }
-        y += step;
+    for y in y0..y1 {
+        *edge.entry(key(img.get_pixel(x0, y).0)).or_default() += 1;
+        *edge.entry(key(img.get_pixel(x1 - 1, y).0)).or_default() += 1;
     }
-    let avg = |(n, s): &(u64, [u64; 3])| [(s[0] / n) as u8, (s[1] / n) as u8, (s[2] / n) as u8];
-
-    let (_, bg) = buckets.iter().max_by_key(|(_, (n, _))| *n)?;
-    let background = avg(bg);
-    let (fg_key, fg) = buckets
-        .iter()
-        .filter(|(_, (n, _))| *n as f64 / total as f64 >= MIN_FG_SHARE)
-        .map(|(k, b)| (*k, avg(b)))
-        .max_by(|(_, a), (_, b)| {
-            contrast_ratio(*a, background)
-                .partial_cmp(&contrast_ratio(*b, background))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })?;
-    if fg == background {
-        return None; // no visible text pixels
+    let (margin, n) = edge.into_iter().max_by_key(|(_, n)| *n)?;
+    let perimeter = 2 * ((x1 - x0) + (y1 - y0));
+    if (n as f64) < 0.8 * perimeter as f64 {
+        return None; // no uniform margin
     }
-    Some((
-        Estimate {
-            background,
-            foreground: fg,
-            background_share: bg.0 as f64 / total as f64,
-            text_height: None,
-        },
-        fg_key,
-    ))
+    // Rows / columns whose middle pixel isn't the margin colour bound the
+    // shape (text alone is too thin and sparse to pass the 40 % test).
+    let (mx, my) = ((x0 + x1) / 2, (y0 + y1) / 2);
+    let rows: Vec<u32> = (y0..y1)
+        .filter(|&y| key(img.get_pixel(mx, y).0) != margin)
+        .collect();
+    let cols: Vec<u32> = (x0..x1)
+        .filter(|&x| key(img.get_pixel(x, my).0) != margin)
+        .collect();
+    let (sy0, sy1) = (*rows.first()?, *rows.last()? + 1);
+    let (sx0, sx1) = (*cols.first()?, *cols.last()? + 1);
+    let shape = ((sx1 - sx0) * (sy1 - sy0)) as f64;
+    let boxed = ((x1 - x0) * (y1 - y0)) as f64;
+    // A fill, not a line of text: tall enough (over a quarter of the box)
+    // and covering a large part of it, without being the whole box.
+    let filled = (sy1 - sy0) * 2 > (y1 - y0) / 2 && shape / boxed >= 0.4 && shape / boxed < 0.98;
+    filled.then_some(((sx0, sy0, sx1, sy1), margin))
 }
 
 /// Pixels around the text that still count as its background.
 const TEXT_PAD: u32 = 3;
+/// Share of the non-background pixels kept as "the text": the most
+/// contrasting ones. Glyphs are anti-aliased, so their colour is spread over
+/// many shades; their core is what has the most contrast.
+const TEXT_DECILE: f64 = 0.10;
 
 /// Estimates the text and background colours inside an element's bounds.
 ///
-/// An element's bounds often include more than what's behind the text: the
-/// white margin around a Material button (its insets), the screen around a
-/// pill. A single pass over the whole box can then take that margin as the
-/// background. So a second pass is made on the tight box around the pixels
-/// found in the first pass (the text, or the button fill when the text is
-/// lighter than the margin), where the real background dominates.
+/// 1. When the bounds hold a filled shape with a margin around it (a
+///    Material button and its white insets), measure inside the shape.
+/// 2. Background: the most frequent colour.
+/// 3. Text: the most contrasting tenth of the other pixels (the glyphs'
+///    core, not their anti-aliased edges nor a rounded corner).
+/// 4. Background again, right around those text pixels, text excluded.
 pub fn estimate(img: &RgbaImage, b: &Bounds) -> Option<Estimate> {
     let (w, h) = img.dimensions();
     let x0 = b.left.max(0) as u32;
     let y0 = b.top.max(0) as u32;
     let x1 = (b.right.max(0) as u32).min(w);
     let y1 = (b.bottom.max(0) as u32).min(h);
-    let (first, fg_key) = estimate_rect(img, x0, y0, x1, y1)?;
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let (x0, y0, x1, y1) = inner_shape(img, x0, y0, x1, y1)
+        .map(|(rect, _)| rect)
+        .unwrap_or((x0, y0, x1, y1));
 
-    // Tight box around the pixels of the first pass's text colour.
+    // Background: most frequent colour (sampled, ~40k pixels at most).
+    let area = ((x1 - x0) * (y1 - y0)) as f64;
+    let step = ((area / 40_000.0).sqrt().ceil() as u32).max(1);
+    let mut buckets: HashMap<Key, (u64, [u64; 3])> = HashMap::new();
+    let mut sampled: Vec<[u8; 3]> = Vec::new();
+    for y in (y0..y1).step_by(step as usize) {
+        for x in (x0..x1).step_by(step as usize) {
+            let p = img.get_pixel(x, y).0;
+            let e = buckets.entry(key(p)).or_insert((0, [0; 3]));
+            e.0 += 1;
+            for (sum, c) in e.1.iter_mut().zip(p) {
+                *sum += c as u64;
+            }
+            sampled.push([p[0], p[1], p[2]]);
+        }
+    }
+    let avg = |(n, s): &(u64, [u64; 3])| [(s[0] / n) as u8, (s[1] / n) as u8, (s[2] / n) as u8];
+    let (bg_key, bg) = buckets.iter().max_by_key(|(_, (n, _))| *n)?;
+    let (bg_key, background) = (*bg_key, avg(bg));
+
+    // Text: the most contrasting tenth of the non-background pixels.
+    let mut others: Vec<f64> = sampled
+        .iter()
+        .filter(|p| key([p[0], p[1], p[2], 255]) != bg_key)
+        .map(|p| contrast_ratio(*p, background))
+        .collect();
+    let min_count = ((sampled.len() as f64 * 0.002) as usize).max(4);
+    if others.len() < min_count {
+        return None; // no visible text pixels
+    }
+    others.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+    let keep =
+        ((others.len() as f64 * TEXT_DECILE).ceil() as usize).max(min_count.min(others.len()));
+    let threshold = others[keep - 1];
+    if threshold < 1.05 {
+        return None;
+    }
+    let is_text = |p: [u8; 4]| contrast_ratio([p[0], p[1], p[2]], background) >= threshold;
+
+    // Full-resolution pass: text colour, its bounding box.
+    let (mut sum, mut n) = ([0u64; 3], 0u64);
     let (mut tx0, mut ty0, mut tx1, mut ty1) = (u32::MAX, u32::MAX, 0u32, 0u32);
     for y in y0..y1 {
         for x in x0..x1 {
-            if key(img.get_pixel(x, y).0) == fg_key {
+            let p = img.get_pixel(x, y).0;
+            if is_text(p) {
+                for (s, c) in sum.iter_mut().zip(p) {
+                    *s += c as u64;
+                }
+                n += 1;
                 tx0 = tx0.min(x);
                 ty0 = ty0.min(y);
                 tx1 = tx1.max(x + 1);
@@ -150,12 +191,12 @@ pub fn estimate(img: &RgbaImage, b: &Bounds) -> Option<Estimate> {
             }
         }
     }
-    if tx1 <= tx0 || ty1 <= ty0 {
-        return Some(first);
+    if n == 0 {
+        return None;
     }
-    // Second pass: the background is the most frequent colour right around
-    // the text, the text colour itself excluded (dense text can outnumber
-    // its background in a tight box).
+    let foreground = [(sum[0] / n) as u8, (sum[1] / n) as u8, (sum[2] / n) as u8];
+
+    // Background right around the text, text pixels excluded.
     let pad = TEXT_PAD.max((ty1 - ty0) * 3 / 10);
     let (bx0, by0) = (
         tx0.saturating_sub(pad).max(x0),
@@ -167,30 +208,25 @@ pub fn estimate(img: &RgbaImage, b: &Bounds) -> Option<Estimate> {
     for y in by0..by1 {
         for x in bx0..bx1 {
             let p = img.get_pixel(x, y).0;
-            let k = key(p);
-            if k == fg_key {
+            if is_text(p) {
                 continue;
             }
-            let e = around.entry(k).or_insert((0, [0; 3]));
+            let e = around.entry(key(p)).or_insert((0, [0; 3]));
             e.0 += 1;
-            for (sum, c) in e.1.iter_mut().zip(p) {
-                *sum += c as u64;
+            for (s, c) in e.1.iter_mut().zip(p) {
+                *s += c as u64;
             }
             total += 1;
         }
     }
-    let Some((n, sums)) = around.values().max_by_key(|(n, _)| *n) else {
-        return Some(first);
+    let (background, background_share) = match around.values().max_by_key(|(n, _)| *n) {
+        Some(b) if total > 0 => (avg(b), b.0 as f64 / total as f64),
+        _ => (background, 1.0),
     };
-    let background = [
-        (sums[0] / n) as u8,
-        (sums[1] / n) as u8,
-        (sums[2] / n) as u8,
-    ];
     Some(Estimate {
         background,
-        foreground: first.foreground,
-        background_share: *n as f64 / total as f64,
+        foreground,
+        background_share,
         text_height: Some(ty1 - ty0),
     })
 }
@@ -262,7 +298,14 @@ pub fn text_contrast(screen: &Screen, config: &AuditConfig) -> RuleOutcome {
                     hex(est.background)
                 ),
             );
-            f.needs_review = est.background_share < UNIFORM_BG_SHARE;
+            // Not sure enough to call it a failure:
+            // - busy background (image, gradient);
+            // - just under the threshold (estimate noise, anti-aliasing);
+            // - a switch / checkbox: its track or box sits in the same bounds
+            //   as the label and can be taken for the text colour.
+            f.needs_review = est.background_share < UNIFORM_BG_SHARE
+                || ratio >= required - NEAR_THRESHOLD
+                || super::rules::is_toggle(n);
             out.findings.push(f);
         }
     }

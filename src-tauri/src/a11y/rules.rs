@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 
 use super::{
-    app_nodes, contrast, finding, merged_label, own_label, screen_bounds, short_class, AuditConfig,
-    Platform, RuleOutcome, Screen,
+    app_nodes, clipped_ids, contrast, finding, hidden_from_a11y, inline_link_ids, merged_label,
+    own_label, short_class, AuditConfig, Platform, RuleOutcome, Screen,
 };
 use crate::hierarchy::UINode;
 
@@ -64,7 +64,7 @@ fn is_text_input(n: &UINode) -> bool {
     c.contains("EditText") || c.contains("TextField") || c == "SearchField"
 }
 
-fn is_toggle(n: &UINode) -> bool {
+pub(crate) fn is_toggle(n: &UINode) -> bool {
     let c = short_class(n);
     n.a11y.checkable == Some(true)
         || [
@@ -84,10 +84,16 @@ fn is_toggle(n: &UINode) -> bool {
 /// children), an image button with no label, an image explicitly marked
 /// important for accessibility with no label, a text field with neither a
 /// label nor a hint.
-fn missing_name(screen: &Screen, _: &AuditConfig) -> RuleOutcome {
+fn missing_name(screen: &Screen, config: &AuditConfig) -> RuleOutcome {
     let mut out = RuleOutcome::default();
+    // A row half cut by its list may have its label outside the dump.
+    let clipped = clipped_ids(&screen.root);
+    let density = config.density(&screen.root);
+    let partly_visible = |n: &UINode| {
+        clipped.contains(&n.id) && ((n.bounds.bottom - n.bounds.top) as f32 / density) < 40.0
+    };
     for n in app_nodes(&screen.root) {
-        if !n.enabled {
+        if !n.enabled || hidden_from_a11y(n) || partly_visible(n) {
             continue;
         }
         if is_text_input(n) {
@@ -132,6 +138,15 @@ const ROLE_WORDS: &[&str] = &[
     "checkbox",
 ];
 
+/// First word of a visible label when it is a control role ("Bouton
+/// valider", "Button OK").
+fn starts_with_role_word(label: &str) -> Option<&'static str> {
+    let first = label.split_whitespace().next()?.to_lowercase();
+    ["bouton", "button", "btn"]
+        .into_iter()
+        .find(|r| *r == first)
+}
+
 fn contains_role_word(label: &str) -> Option<&'static str> {
     let lower = label.to_lowercase();
     let words: Vec<&str> = lower
@@ -157,7 +172,7 @@ fn duplicate_or_redundant_label(screen: &Screen, config: &AuditConfig) -> RuleOu
     let nodes = app_nodes(&screen.root);
     let interactive: Vec<(&UINode, String)> = nodes
         .iter()
-        .filter(|n| n.clickable && n.enabled)
+        .filter(|n| n.clickable && n.enabled && !hidden_from_a11y(n))
         .filter_map(|n| merged_label(n).map(|l| (*n, l)))
         .collect();
 
@@ -167,21 +182,27 @@ fn duplicate_or_redundant_label(screen: &Screen, config: &AuditConfig) -> RuleOu
         // The spoken label: `content_desc` on Android. On iOS the VoiceOver
         // label is folded into `text` when the element has no visible text
         // (always the case for icon buttons), so check that too.
+        // Visible text (Android) is read too, but only a label that *starts*
+        // with the role ("Bouton valider") is redundant: "Ajouter une image"
+        // is a legitimate visible label.
         let spoken = match config.platform {
             Platform::Android => n.content_desc.as_deref(),
             Platform::Ios if n.class_name == "StaticText" => None,
             Platform::Ios => n.content_desc.as_deref().or(n.text.as_deref()),
         };
-        if let Some(desc) = spoken {
-            if let Some(role) = contains_role_word(desc) {
-                out.findings.push(finding(
-                    screen,
-                    n,
-                    format!(
-                        "Libellé redondant : « {role} » est déjà annoncé par le lecteur d'écran"
-                    ),
-                ));
-            }
+        let visible_text = match config.platform {
+            Platform::Android if n.content_desc.is_none() => n.text.as_deref(),
+            _ => None,
+        };
+        let role = spoken
+            .and_then(contains_role_word)
+            .or_else(|| visible_text.and_then(starts_with_role_word));
+        if let Some(role) = role {
+            out.findings.push(finding(
+                screen,
+                n,
+                format!("Libellé redondant : « {role} » est déjà annoncé par le lecteur d'écran"),
+            ));
         }
     }
     for (n, label) in &interactive {
@@ -233,25 +254,31 @@ fn touch_target_size(screen: &Screen, config: &AuditConfig) -> RuleOutcome {
         Platform::Android => "dp",
         Platform::Ios => "pt",
     };
+    let inline_links = inline_link_ids(&screen.root);
+    let clipped = clipped_ids(&screen.root);
     for n in app_nodes(&screen.root) {
         if !(n.clickable && n.enabled) {
             continue;
         }
-        // A sliver cut by the screen edge (scroll content clamped to the
-        // screen, e.g. 370×4 pt at the bottom): its real size is unknown.
-        let r = &screen_bounds(&screen.root);
-        let touches_edge = n.bounds.top <= r.top || n.bounds.bottom >= r.bottom;
-        if touches_edge && ((n.bounds.bottom - n.bounds.top) as f32 / density) < 8.0 {
+        // Links inside a sentence are exempt (WCAG 2.5.8).
+        if inline_links.contains(&n.id) {
+            continue;
+        }
+        let w = (n.bounds.right - n.bounds.left) as f32 / density;
+        let h = (n.bounds.bottom - n.bounds.top) as f32 / density;
+        // Cut by its scroll container or the screen: only part of it is
+        // visible, its real size is unknown.
+        if clipped.contains(&n.id) && h < min {
             continue;
         }
         out.applicable = true;
-        let w = (n.bounds.right - n.bounds.left) as f32 / density;
-        let h = (n.bounds.bottom - n.bounds.top) as f32 / density;
         if w < min || h < min {
+            // Floor, so 47.6 dp reads "47", never "48 … minimum 48".
+            let (wf, hf) = (w.floor(), h.floor());
             let mut f = finding(
                 screen,
                 n,
-                format!("Cible tactile de {w:.0}×{h:.0} {unit}, minimum conseillé {min:.0}×{min:.0} {unit}"),
+                format!("Cible tactile de {wf:.0}×{hf:.0} {unit}, minimum conseillé {min:.0}×{min:.0} {unit}"),
             );
             // iOS frames are often smaller than the real hit area (a Settings
             // row's switch is 28 pt tall, the cell around it handles the
@@ -487,6 +514,116 @@ mod tests {
         assert!(o.findings[0].message.contains("bouton"));
     }
 
+    // ---- cases reported on real captures (MD-40) ----
+
+    #[test]
+    fn system_ui_subtree_is_ignored_without_package() {
+        // Maestro's JSON has no `package`: the status bar is recognised by
+        // its resource id, and its children (the clock) go with it.
+        let mut bar = node("android.widget.FrameLayout", [0, 0, 1080, 136]);
+        bar.resource_id = Some("com.android.systemui:id/status_bar".into());
+        bar.package = String::new();
+        let mut clock = clickable("android.widget.ImageView", [47, 20, 200, 120], None);
+        clock.package = String::new();
+        bar.children.push(clock);
+        let o = missing_name(&screen(root(vec![bar])), &android());
+        assert!(o.findings.is_empty());
+    }
+
+    #[test]
+    fn r1_ignores_nodes_hidden_from_accessibility() {
+        let mut outside = clickable("android.view.View", [0, 200, 1080, 2300], None);
+        outside.a11y.important_for_accessibility = Some(false);
+        let o = missing_name(&screen(root(vec![outside])), &android());
+        assert!(o.findings.is_empty());
+    }
+
+    #[test]
+    fn row_cut_by_its_list_is_not_judged() {
+        let mut list = node(
+            "androidx.recyclerview.widget.RecyclerView",
+            [0, 700, 1080, 2337],
+        );
+        list.children.push(clickable(
+            "android.widget.LinearLayout",
+            [0, 2307, 1080, 2337],
+            None,
+        ));
+        let s = screen(root(vec![list]));
+        assert!(missing_name(&s, &android()).findings.is_empty());
+        assert!(touch_target_size(&s, &android()).findings.is_empty());
+    }
+
+    #[test]
+    fn b1_exempts_links_inside_a_sentence() {
+        let mut para = node("android.view.View", [0, 1500, 1080, 1700]);
+        let mut before = node("android.widget.TextView", [40, 1566, 230, 1619]);
+        before.text = Some("Un ordinateur a du".into());
+        let mut link = clickable("android.view.View", [236, 1566, 383, 1619], None);
+        let mut link_text = node("android.widget.TextView", [236, 1566, 383, 1619]);
+        link_text.text = Some("matériel".into());
+        link.children.push(link_text);
+        para.children = vec![before, link];
+        let o = touch_target_size(&screen(root(vec![para])), &android());
+        assert!(o.findings.is_empty(), "{:?}", o.findings);
+    }
+
+    #[test]
+    fn b1_does_not_exempt_a_checkbox_next_to_its_label() {
+        let mut row = node("android.widget.LinearLayout", [63, 1100, 1017, 1200]);
+        let mut label = node("android.widget.TextView", [130, 1127, 900, 1180]);
+        label.text = Some("Mémoriser".into());
+        let mut cb = clickable(
+            "android.widget.CheckBox",
+            [63, 1127, 116, 1180],
+            Some("Mémoriser"),
+        );
+        cb.a11y.checkable = Some(true);
+        row.children = vec![cb, label];
+        let o = touch_target_size(&screen(root(vec![row])), &android());
+        assert_eq!(o.findings.len(), 1);
+    }
+
+    #[test]
+    fn b1_message_never_rounds_up_to_the_minimum() {
+        // 125 px / 2.625 = 47.6 dp
+        let o = touch_target_size(
+            &screen(root(vec![clickable(
+                "android.widget.Button",
+                [200, 200, 325, 400],
+                Some("Go"),
+            )])),
+            &android(),
+        );
+        assert!(
+            o.findings[0].message.contains("47×"),
+            "{}",
+            o.findings[0].message
+        );
+    }
+
+    #[test]
+    fn r2_flags_visible_label_starting_with_role() {
+        let o = duplicate_or_redundant_label(
+            &screen(root(vec![clickable(
+                "android.widget.Button",
+                [200, 200, 600, 330],
+                Some("Bouton valider"),
+            )])),
+            &android(),
+        );
+        assert_eq!(o.findings.len(), 1);
+        let o = duplicate_or_redundant_label(
+            &screen(root(vec![clickable(
+                "android.widget.Button",
+                [200, 200, 600, 330],
+                Some("Ajouter une image"),
+            )])),
+            &android(),
+        );
+        assert!(o.findings.is_empty());
+    }
+
     // ---- B1 ----
 
     #[test]
@@ -495,7 +632,7 @@ mod tests {
         let o = touch_target_size(
             &screen(root(vec![clickable(
                 "android.widget.Button",
-                [0, 0, 100, 100],
+                [200, 200, 300, 300],
                 Some("x"),
             )])),
             &android(),
@@ -509,7 +646,7 @@ mod tests {
         let o = touch_target_size(
             &screen(root(vec![clickable(
                 "android.widget.Button",
-                [0, 0, 126, 126],
+                [200, 200, 326, 326],
                 Some("x"),
             )])),
             &android(),

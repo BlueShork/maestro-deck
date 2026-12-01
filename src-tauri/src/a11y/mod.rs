@@ -240,23 +240,116 @@ pub fn audit(screens: &[Screen], config: &AuditConfig) -> AccessibilityReport {
 /// settings row "Texte en gras" contains an unlabeled inner switch control).
 /// Non-interactive descendants (text) are kept, so contrast is still checked.
 pub(crate) fn app_nodes(root: &UINode) -> Vec<&UINode> {
-    fn rec<'a>(n: &'a UINode, inside_labeled_control: bool, out: &mut Vec<&'a UINode>) {
+    // Slivers (scroll content clamped to the screen edge, 1 px rows) are not
+    // something a user can see or reach: ~1 % of the screen width, ≈ 4 dp.
+    let screen = screen_bounds(root);
+    let sliver = ((screen.right - screen.left) / 100).max(2);
+    fn rec<'a>(
+        n: &'a UINode,
+        inside_labeled_control: bool,
+        sliver: i32,
+        out: &mut Vec<&'a UINode>,
+    ) {
+        // The status / navigation bars and their whole subtree. Maestro's
+        // JSON has no `package`, so also match the System UI resource ids.
+        if is_system_ui(n) {
+            return;
+        }
         let nested_control = inside_labeled_control && n.clickable;
+        let w = n.bounds.right - n.bounds.left;
+        let h = n.bounds.bottom - n.bounds.top;
         if !nested_control
             && is_visible(&n.bounds)
-            && !is_system_ui(n)
+            && w >= sliver
+            && h >= sliver
             && n.class_name != "hierarchy"
         {
             out.push(n);
         }
         let labeled_control = n.clickable && n.enabled && merged_label(n).is_some();
         for c in &n.children {
-            rec(c, inside_labeled_control || labeled_control, out);
+            rec(c, inside_labeled_control || labeled_control, sliver, out);
         }
     }
     let mut out = Vec::new();
-    rec(root, false, &mut out);
+    rec(root, false, sliver, &mut out);
     out
+}
+
+/// Ids of nodes cut by the top or bottom of their scroll container (or of
+/// the screen): only part of them is visible, so their real size is unknown
+/// and their content may not be in the dump (a list row half hidden under
+/// the navigation bar).
+pub(crate) fn clipped_ids(root: &UINode) -> std::collections::HashSet<String> {
+    fn is_scroller(n: &UINode) -> bool {
+        n.a11y.scrollable == Some(true)
+            || ["ScrollView", "RecyclerView", "ListView", "ScrollBar"]
+                .iter()
+                .any(|k| short_class(n).contains(k))
+    }
+    fn rec(n: &UINode, viewport: Bounds, ids: &mut std::collections::HashSet<String>) {
+        if n.bounds.top <= viewport.top || n.bounds.bottom >= viewport.bottom {
+            ids.insert(n.id.clone());
+        }
+        let inner = if is_scroller(n) { n.bounds } else { viewport };
+        for c in &n.children {
+            rec(c, inner, ids);
+        }
+    }
+    let mut ids = std::collections::HashSet::new();
+    let screen = screen_bounds(root);
+    for c in &root.children {
+        rec(c, screen, &mut ids);
+    }
+    ids
+}
+
+/// The app excluded this node from accessibility services
+/// (`importantForAccessibility="no"`): screen readers never reach it.
+pub(crate) fn hidden_from_a11y(n: &UINode) -> bool {
+    n.a11y.important_for_accessibility == Some(false)
+}
+
+/// Ids of clickable nodes that are links inside a sentence: a clickable
+/// child sitting on the same line as plain text siblings (a paragraph with
+/// links, e.g. a WebView article). WCAG 2.5.8 exempts them from the target
+/// size requirement.
+pub(crate) fn inline_link_ids(root: &UINode) -> std::collections::HashSet<String> {
+    let mut ids = std::collections::HashSet::new();
+    walk(root, &mut |p| {
+        // A link is a piece of text: not a button, toggle, field or image.
+        let link_like = |c: &UINode| {
+            let cls = short_class(c);
+            c.clickable
+                && merged_label(c).is_some()
+                && ![
+                    "Button",
+                    "Switch",
+                    "CheckBox",
+                    "Radio",
+                    "Toggle",
+                    "EditText",
+                    "Image",
+                    "TextField",
+                    "Spinner",
+                ]
+                .iter()
+                .any(|k| cls.contains(k))
+        };
+        for c in p.children.iter().filter(|c| link_like(c)) {
+            let same_line_text = p.children.iter().any(|s| {
+                !s.clickable
+                    && s.id != c.id
+                    && own_label(s).is_some()
+                    && s.bounds.top < c.bounds.bottom
+                    && c.bounds.top < s.bounds.bottom
+            });
+            if same_line_text {
+                ids.insert(c.id.clone());
+            }
+        }
+    });
+    ids
 }
 
 /// The screen area the hierarchy covers. Usually the root's bounds, but the
@@ -284,7 +377,11 @@ pub(crate) fn is_visible(b: &Bounds) -> bool {
 }
 
 pub(crate) fn is_system_ui(n: &UINode) -> bool {
-    n.package == "com.android.systemui" || n.package == "com.sec.android.app.launcher"
+    n.package == "com.android.systemui"
+        || n.package == "com.sec.android.app.launcher"
+        || n.resource_id
+            .as_deref()
+            .is_some_and(|id| id.starts_with("com.android.systemui:"))
 }
 
 /// What a screen reader would announce for this node alone.
@@ -342,8 +439,11 @@ pub(crate) mod testutil {
     use crate::hierarchy::A11yAttrs;
 
     pub fn node(class: &str, bounds: [i32; 4]) -> UINode {
+        // Unique ids, like a real dump (rules match nodes by id).
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         UINode {
-            id: "0".into(),
+            id: id.to_string(),
             resource_id: None,
             text: None,
             content_desc: None,
@@ -431,7 +531,7 @@ mod tests {
 
     #[test]
     fn best_practices_do_not_affect_score() {
-        let mut tiny = node("android.widget.Button", [0, 0, 60, 60]);
+        let mut tiny = node("android.widget.Button", [200, 200, 260, 260]);
         tiny.clickable = true;
         tiny.text = Some("OK".into());
         let report = audit(&[screen(root(vec![tiny]))], &android());
