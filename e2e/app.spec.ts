@@ -1,5 +1,5 @@
 import { expect, test } from "./support/app";
-import { WS, withWorkspace } from "./support/data";
+import { VERSION_BUTTON, WS, withWorkspace } from "./support/data";
 
 test.describe("first run", () => {
   test("asks for telemetry consent, then starts the tour", async ({ app, page }) => {
@@ -183,13 +183,13 @@ test.describe("Billy", () => {
 test.describe("updates", () => {
   test("checking by hand with no update says so", async ({ app, page }) => {
     await app.launch();
-    await page.getByRole("button", { name: /^v1\.2\.0$/ }).click();
+    await page.getByRole("button", VERSION_BUTTON).click();
     await expect(page.getByText("You're up to date")).toBeVisible();
   });
 
   test("a failed check is reported", async ({ app, page }) => {
     await app.launch({ failures: { "plugin:updater|check": "network unreachable" } });
-    await page.getByRole("button", { name: /^v1\.2\.0$/ }).click();
+    await page.getByRole("button", VERSION_BUTTON).click();
     await expect(page.getByText("network unreachable").first()).toBeVisible();
   });
 });
