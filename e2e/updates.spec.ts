@@ -1,15 +1,19 @@
 import { expect, test, type App } from "./support/app";
+import { APP_VERSION, VERSION_BUTTON } from "./support/data";
+
+// Always newer than the app under test, whatever version it is at.
+const NEXT_VERSION = "99.0.0";
 
 const UPDATE = {
   rid: 7,
-  currentVersion: "1.2.0",
-  version: "1.3.0",
+  currentVersion: APP_VERSION,
+  version: NEXT_VERSION,
   date: "2026-10-20",
   body: "## What's new\n\n- **GitLab** plugin support",
   rawJson: {},
 };
 
-const dialog = (app: App) => app.page.getByRole("dialog").filter({ hasText: "v1.3.0" });
+const dialog = (app: App) => app.page.getByRole("dialog").filter({ hasText: `v${NEXT_VERSION}` });
 
 async function progress(app: App, index: number, message: unknown) {
   const [call] = await app.calls("plugin:updater|download_and_install");
@@ -56,7 +60,7 @@ test.describe("app updates", () => {
     await dialog(app).getByRole("button", { name: "Later" }).click();
     await expect(dialog(app)).toHaveCount(0);
     expect(await app.calls("plugin:updater|download_and_install")).toHaveLength(0);
-    await page.getByRole("button", { name: /^v1\.2\.0$/ }).click();
+    await page.getByRole("button", VERSION_BUTTON).click();
     await expect(dialog(app)).toBeVisible();
   });
 
