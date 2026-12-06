@@ -1,6 +1,24 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
+
+/*
+ * Tailwind v3 preflight defaults the app was designed with: v4 borders
+ * default to currentColor and buttons lost cursor: pointer. Elements get the
+ * theme border from `* { border-border }` below; pseudo-elements keep v3's
+ * gray-200.
+ */
+@layer base {
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 @layer base {
   /* Landing design (maestrodeck.cloud): flat dark cells split by hairlines,

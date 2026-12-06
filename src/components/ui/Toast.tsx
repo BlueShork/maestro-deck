@@ -135,7 +135,7 @@ function ToastCard({ toast: t, onClosed }: { toast: Toast; onClosed: () => void 
                 t.action?.onClick();
                 close();
               }}
-              className="mt-1 self-start font-mono text-[11px] uppercase text-brand transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="mt-1 self-start font-mono text-[11px] uppercase text-brand transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
             >
               {t.action.label}
             </button>
@@ -146,7 +146,7 @@ function ToastCard({ toast: t, onClosed }: { toast: Toast; onClosed: () => void 
             type="button"
             onClick={close}
             aria-label="Dismiss"
-            className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
           >
             <X className="h-3.5 w-3.5" />
           </button>

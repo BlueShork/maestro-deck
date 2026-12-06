@@ -100,7 +100,7 @@ function PackBadge() {
           onClick={() => navigate("/account")}
           aria-label={user ? `Plan: ${label}` : "Sign in to Maestro Deck Cloud"}
           className={cn(
-            "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-4 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-4 transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
             paid
               ? "bg-brand text-brand-foreground hover:bg-brand/90"
               : "bg-surface text-muted-foreground hover:text-foreground",
@@ -161,7 +161,7 @@ const ToolbarCell = forwardRef<
     ref={ref}
     type="button"
     className={cn(
-      "relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+      "relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
       icon ? "w-11" : "px-4",
       active && "bg-accent shadow-[inset_0_-2px_0_hsl(var(--brand))]",
       className,

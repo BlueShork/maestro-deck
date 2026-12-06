@@ -111,7 +111,7 @@ export function SettingsField({
 }
 
 export const settingsInputClass =
-  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-xs outline-none transition-colors focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-xs outline-hidden transition-colors focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A boolean setting: label + description on the left, a Switch on the right. */
 export function ToggleRow({
