@@ -64,7 +64,7 @@ impl SpatialIndex {
         let pt = AABB::from_point([x, y]);
         let mut best_targetable: Option<&IndexedNode> = None;
         let mut best_any: Option<&IndexedNode> = None;
-        for candidate in self.tree.locate_in_envelope_intersecting(&pt) {
+        for candidate in self.tree.locate_in_envelope_intersecting(pt) {
             if !candidate.bounds.contains(x, y) {
                 continue;
             }
@@ -260,6 +260,177 @@ mod tests {
         let root = fixture_root();
         let idx = SpatialIndex::build(&root);
         assert!(idx.find_at(99999, 99999).is_none());
+    }
+
+    fn synthetic_node(id: usize, bounds: Bounds, targetable: bool) -> UINode {
+        UINode {
+            id: format!("n{id}"),
+            resource_id: targetable.then(|| format!("com.x:id/n{id}")),
+            text: None,
+            content_desc: None,
+            class_name: "View".into(),
+            package: "p".into(),
+            bounds,
+            clickable: false,
+            enabled: true,
+            focused: false,
+            a11y: Default::default(),
+            children: vec![],
+        }
+    }
+
+    /// Deterministic xorshift so the test is reproducible without a rand dep.
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn range(&mut self, lo: i32, hi: i32) -> i32 {
+            lo + (self.next() % (hi - lo) as u64) as i32
+        }
+    }
+
+    /// Reference implementation: linear scan with the same ranking rules.
+    fn brute_force(nodes: &[UINode], x: i32, y: i32) -> Option<(i64, bool)> {
+        let hits: Vec<&UINode> = nodes.iter().filter(|n| n.bounds.contains(x, y)).collect();
+        let targetable = hits
+            .iter()
+            .filter(|n| is_targetable(n))
+            .map(|n| n.bounds.area())
+            .min();
+        match targetable {
+            Some(area) => Some((area, true)),
+            None => hits
+                .iter()
+                .map(|n| n.bounds.area())
+                .min()
+                .map(|a| (a, false)),
+        }
+    }
+
+    /// Large, deeply bulk-loaded tree (many R-tree levels) must give the same
+    /// answer as a linear scan for every probe, including edge pixels.
+    #[test]
+    fn rtree_matches_linear_scan_on_large_tree() {
+        let mut rng = Rng(0x5eed_1234_abcd_0001);
+        let mut flat = Vec::new();
+        for i in 0..2000 {
+            let left = rng.range(0, 1080);
+            let top = rng.range(0, 2400);
+            let right = left + rng.range(0, 400);
+            let bottom = top + rng.range(0, 400);
+            let b = Bounds {
+                left,
+                top,
+                right,
+                bottom,
+            };
+            flat.push(synthetic_node(i, b, rng.next() % 3 == 0));
+        }
+        let mut root = synthetic_node(
+            usize::MAX,
+            Bounds {
+                left: 0,
+                top: 0,
+                right: 1480,
+                bottom: 2800,
+            },
+            false,
+        );
+        root.children = flat.clone();
+        flat.push(UINode {
+            children: vec![],
+            ..root.clone()
+        });
+        let idx = SpatialIndex::build(&root);
+
+        let mut probes: Vec<(i32, i32)> = (0..3000)
+            .map(|_| (rng.range(-10, 1500), rng.range(-10, 2820)))
+            .collect();
+        // Every node's corners: left/top are inside, right/bottom are outside.
+        for n in flat.iter().take(300) {
+            let b = n.bounds;
+            probes.extend([
+                (b.left, b.top),
+                (b.right, b.bottom),
+                (b.right - 1, b.bottom - 1),
+            ]);
+        }
+
+        for (x, y) in probes {
+            let got = idx.find_at(x, y).map(|n| {
+                assert!(
+                    n.bounds.contains(x, y),
+                    "hit at ({x},{y}) does not contain the point"
+                );
+                (n.bounds.area(), is_targetable(&n))
+            });
+            assert_eq!(got, brute_force(&flat, x, y), "mismatch at ({x},{y})");
+        }
+    }
+
+    #[test]
+    fn rtree_edges_are_half_open() {
+        let mut root = synthetic_node(
+            0,
+            Bounds {
+                left: 0,
+                top: 0,
+                right: 200,
+                bottom: 200,
+            },
+            false,
+        );
+        root.children = vec![synthetic_node(
+            1,
+            Bounds {
+                left: 50,
+                top: 50,
+                right: 100,
+                bottom: 100,
+            },
+            true,
+        )];
+        let idx = SpatialIndex::build(&root);
+        assert_eq!(idx.find_at(50, 50).unwrap().id, "n1");
+        assert_eq!(idx.find_at(99, 99).unwrap().id, "n1");
+        assert_eq!(idx.find_at(100, 100).unwrap().id, "n0");
+        assert_eq!(idx.find_at(100, 60).unwrap().id, "n0");
+        assert!(idx.find_at(200, 200).is_none());
+    }
+
+    #[test]
+    fn rtree_ignores_zero_area_nodes() {
+        let mut root = synthetic_node(
+            0,
+            Bounds {
+                left: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+            },
+            false,
+        );
+        root.children = vec![synthetic_node(
+            1,
+            Bounds {
+                left: 10,
+                top: 10,
+                right: 10,
+                bottom: 10,
+            },
+            true,
+        )];
+        let idx = SpatialIndex::build(&root);
+        assert_eq!(idx.find_at(10, 10).unwrap().id, "n0");
+    }
+
+    #[test]
+    fn rtree_on_empty_tree_returns_none() {
+        assert!(SpatialIndex::default().find_at(0, 0).is_none());
     }
 
     #[test]
