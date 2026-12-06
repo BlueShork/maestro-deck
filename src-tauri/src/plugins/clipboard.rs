@@ -86,4 +86,64 @@ mod tests {
             .unwrap_err()
             .starts_with("too_large"));
     }
+
+    fn noisy_png(w: u32, h: u32) -> Vec<u8> {
+        // Deterministic noise so PNG compression can't hide decode errors.
+        let mut x: u32 = 0x9e37_79b9;
+        let img = image::RgbaImage::from_fn(w, h, |_, _| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            image::Rgba(x.to_le_bytes())
+        });
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    #[test]
+    fn large_noisy_png_round_trips_pixel_exact() {
+        let png = noisy_png(640, 480);
+        let expected = image::load_from_memory(&png).unwrap().to_rgba8().into_raw();
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&png);
+        let (w, h, bytes) = decode_png(&b64).unwrap();
+        assert_eq!((w, h), (640, 480));
+        assert!(bytes == expected, "decoded pixels differ");
+    }
+
+    /// What the bridge sends is `btoa`/`FileReader` output: standard
+    /// alphabet, padded, single line. Anything else is refused, not guessed.
+    #[test]
+    fn only_canonical_standard_base64_is_accepted() {
+        let b64 = tiny_png_b64();
+        assert!(b64.ends_with('='), "fixture must exercise padding");
+        let bad = |s: &str| decode_png(s).unwrap_err();
+        let unpadded = b64.trim_end_matches('=');
+        assert!(bad(unpadded).starts_with("bad_request: invalid base64"));
+        let wrapped = format!("{}\n{}", &b64[..20], &b64[20..]);
+        assert!(bad(&wrapped).starts_with("bad_request: invalid base64"));
+        let url_safe = base64::engine::general_purpose::URL_SAFE.encode(noisy_png(16, 16));
+        assert!(
+            url_safe.contains(['-', '_']),
+            "fixture must use URL-safe chars"
+        );
+        assert!(bad(&url_safe).starts_with("bad_request: invalid base64"));
+    }
+
+    #[test]
+    fn non_canonical_trailing_bits_are_rejected() {
+        // "aGVsbG8=" is "hello"; "aGVsbG9=" sets bits the padding says are unused.
+        assert!(base64::engine::general_purpose::STANDARD
+            .decode("aGVsbG8=")
+            .is_ok());
+        assert!(decode_png("aGVsbG9=")
+            .unwrap_err()
+            .starts_with("bad_request: invalid base64"));
+    }
+
+    #[test]
+    fn exactly_the_size_cap_is_not_too_large() {
+        let err = decode_png(&"A".repeat(MAX_B64)).unwrap_err();
+        assert!(err.starts_with("bad_request"), "{err}");
+    }
 }

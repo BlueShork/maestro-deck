@@ -192,4 +192,35 @@ mod tests {
         );
         assert_eq!(parse_wm_density("error: no devices"), None);
     }
+
+    fn png_b64(w: u32, h: u32) -> String {
+        let img = image::RgbaImage::from_fn(w, h, |x, y| image::Rgba([x as u8, y as u8, 7, 255]));
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        base64::engine::general_purpose::STANDARD.encode(out.into_inner())
+    }
+
+    #[test]
+    fn decodes_raw_and_data_url_screenshots() {
+        let b64 = png_b64(3, 2);
+        let raw = decode_png(&b64).unwrap();
+        assert_eq!(raw.dimensions(), (3, 2));
+        assert_eq!(raw.get_pixel(2, 1).0, [2, 1, 7, 255]);
+        let url = decode_png(&format!("data:image/png;base64,{b64}")).unwrap();
+        assert_eq!(url, raw);
+        let padded = decode_png(&format!("  {b64}\n")).unwrap();
+        assert_eq!(padded, raw);
+    }
+
+    #[test]
+    fn rejects_bad_base64_and_non_png_screenshots() {
+        assert!(decode_png("%%%")
+            .unwrap_err()
+            .starts_with("invalid base64 screenshot"));
+        let jpeg_ish =
+            base64::engine::general_purpose::STANDARD.encode(b"\xff\xd8\xff\xe0 not a png");
+        assert!(decode_png(&jpeg_ish)
+            .unwrap_err()
+            .starts_with("invalid PNG screenshot"));
+    }
 }
