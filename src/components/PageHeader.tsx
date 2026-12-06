@@ -20,7 +20,7 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
         onClick={() => navigate("/")}
         aria-label="Back to workspace"
         title="Back to workspace (Esc)"
-        className="group flex w-12 shrink-0 items-center justify-center border-r border-border text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        className="group flex w-12 shrink-0 items-center justify-center border-r border-border text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <PixelChevron
           direction="left"

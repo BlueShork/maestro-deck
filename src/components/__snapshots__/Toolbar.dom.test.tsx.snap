@@ -48,7 +48,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </span>
     <button
       aria-label="Sign in to Maestro Deck Cloud"
-      class="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-4 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring bg-surface text-muted-foreground hover:text-foreground"
+      class="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-4 transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring bg-surface text-muted-foreground hover:text-foreground"
       data-state="closed"
       type="button"
     >
@@ -73,7 +73,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </button>
   </div>
   <button
-    class="relative flex shrink-0 items-center justify-center gap-2 border-border font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 border-l-0 border-r font-mono text-[11px] uppercase text-muted-foreground"
+    class="relative flex shrink-0 items-center justify-center gap-2 border-border font-medium transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 border-l-0 border-r font-mono text-[11px] uppercase text-muted-foreground"
     data-state="closed"
     type="button"
   >
@@ -84,7 +84,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
   >
     <button
       aria-label="Choose a device"
-      class="relative flex shrink-0 items-center justify-center border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 group/dev max-w-[16rem] gap-2.5"
+      class="relative flex shrink-0 items-center justify-center border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 group/dev max-w-[16rem] gap-2.5"
       data-state="closed"
       type="button"
     >
@@ -116,7 +116,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
       aria-busy="false"
       aria-label="Toggle inspect mode"
       aria-pressed="false"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -142,7 +142,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
       aria-expanded="false"
       aria-haspopup="menu"
       aria-label="Toggle panels"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       id="radix-_r_id_"
       type="button"
@@ -185,7 +185,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </button>
     <button
       aria-label="Toggle AI assistant"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       data-tour="chat-toggle"
       type="button"
@@ -221,7 +221,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </button>
     <button
       aria-label="Open documentation"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -248,7 +248,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </button>
     <button
       aria-label="Open image bank"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       data-tour="image-bank"
       type="button"
@@ -289,7 +289,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </button>
     <button
       aria-label="Open plugins"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -313,7 +313,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </button>
     <button
       aria-label="Maestro Deck Cloud account"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -342,7 +342,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
     </button>
     <button
       aria-label="Settings"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -374,7 +374,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
       data-tour="run-controls"
     >
       <button
-        class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4"
+        class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4"
         data-state="closed"
         type="button"
       >
@@ -410,7 +410,7 @@ exports[`Toolbar snapshots > idle, signed out 1`] = `
         Run all
       </button>
       <button
-        class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 group/run min-w-[7.5rem] bg-primary text-primary-foreground hover:bg-primary/90"
+        class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 group/run min-w-[7.5rem] bg-primary text-primary-foreground hover:bg-primary/90"
         data-state="closed"
         type="button"
       >
@@ -499,7 +499,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </span>
     <button
       aria-label="Sign in to Maestro Deck Cloud"
-      class="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-4 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring bg-surface text-muted-foreground hover:text-foreground"
+      class="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-4 transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring bg-surface text-muted-foreground hover:text-foreground"
       data-state="closed"
       type="button"
     >
@@ -524,7 +524,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </button>
   </div>
   <button
-    class="relative flex shrink-0 items-center justify-center gap-2 border-border font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 border-l-0 border-r font-mono text-[11px] uppercase text-muted-foreground"
+    class="relative flex shrink-0 items-center justify-center gap-2 border-border font-medium transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 border-l-0 border-r font-mono text-[11px] uppercase text-muted-foreground"
     data-state="closed"
     type="button"
   >
@@ -535,7 +535,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
   >
     <button
       aria-label="Choose a device"
-      class="relative flex shrink-0 items-center justify-center border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 group/dev max-w-[16rem] gap-2.5"
+      class="relative flex shrink-0 items-center justify-center border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 group/dev max-w-[16rem] gap-2.5"
       data-state="closed"
       type="button"
     >
@@ -567,7 +567,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
       aria-busy="false"
       aria-label="Toggle inspect mode"
       aria-pressed="false"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -593,7 +593,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
       aria-expanded="false"
       aria-haspopup="menu"
       aria-label="Toggle panels"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       id="radix-_r_id_"
       type="button"
@@ -636,7 +636,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </button>
     <button
       aria-label="Toggle AI assistant"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       data-tour="chat-toggle"
       type="button"
@@ -672,7 +672,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </button>
     <button
       aria-label="Open documentation"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -699,7 +699,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </button>
     <button
       aria-label="Open image bank"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       data-tour="image-bank"
       type="button"
@@ -740,7 +740,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </button>
     <button
       aria-label="Open plugins"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -764,7 +764,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </button>
     <button
       aria-label="Maestro Deck Cloud account"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -793,7 +793,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
     </button>
     <button
       aria-label="Settings"
-      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
+      class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 w-11"
       data-state="closed"
       type="button"
     >
@@ -825,7 +825,7 @@ exports[`Toolbar snapshots > running a cloud job 1`] = `
       data-tour="run-controls"
     >
       <button
-        class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 min-w-[7.5rem] bg-destructive text-destructive-foreground hover:bg-destructive/90"
+        class="relative flex shrink-0 items-center justify-center gap-2 border-l border-border text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 px-4 min-w-[7.5rem] bg-destructive text-destructive-foreground hover:bg-destructive/90"
         data-state="closed"
         type="button"
       >

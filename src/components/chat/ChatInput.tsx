@@ -105,7 +105,7 @@ export function ChatInput() {
           disabled={isStreaming}
           rows={1}
           className={cn(
-            "max-h-[180px] w-full resize-none bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted-foreground",
+            "max-h-[180px] w-full resize-none bg-transparent text-sm leading-relaxed outline-hidden placeholder:text-muted-foreground",
             "disabled:opacity-50",
           )}
         />

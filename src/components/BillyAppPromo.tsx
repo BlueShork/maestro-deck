@@ -53,7 +53,7 @@ export function BillyAppPromo() {
                 type="button"
                 onClick={() => setQrOpen(true)}
                 aria-label="Enlarge the App Store QR code"
-                className="group relative shrink-0 border border-border bg-white p-2 transition-colors hover:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="group relative shrink-0 border border-border bg-white p-2 transition-colors hover:border-brand focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <img
                   src="/promo/billy-app-qr.svg"

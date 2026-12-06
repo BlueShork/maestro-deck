@@ -183,7 +183,7 @@ function Thumb({
           }
         }}
         className={cn(
-          "absolute right-2 top-2 inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-mono text-[10px] uppercase transition-all focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "absolute right-2 top-2 inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-mono text-[10px] uppercase transition-all focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           confirming
             ? "bg-destructive text-destructive-foreground opacity-100"
             : "border border-border bg-background text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100",
@@ -274,7 +274,7 @@ function Lightbox({
             type="button"
             onClick={() => setZoomed((z) => !z)}
             aria-label={zoomed ? "Fit to screen" : "Actual size"}
-            className="rounded-md p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+            className="rounded-md p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/50"
           >
             {zoomed ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
           </button>
@@ -282,7 +282,7 @@ function Lightbox({
             type="button"
             onClick={onClose}
             aria-label="Close preview (Esc)"
-            className="rounded-md p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+            className="rounded-md p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -305,7 +305,7 @@ function Lightbox({
               prev();
             }}
             aria-label="Previous"
-            className="absolute left-3 z-10 rounded-md bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+            className="absolute left-3 z-10 rounded-md bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/50"
           >
             <PixelChevron direction="left" size={16} />
           </button>
@@ -338,7 +338,7 @@ function Lightbox({
               next();
             }}
             aria-label="Next"
-            className="absolute right-3 z-10 rounded-md bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+            className="absolute right-3 z-10 rounded-md bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/50"
           >
             <PixelChevron size={16} />
           </button>
@@ -497,14 +497,14 @@ export function ImageBankPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search screenshots…"
               aria-label="Search screenshots by name"
-              className="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+              className="h-full w-full bg-transparent text-xs text-foreground outline-hidden placeholder:text-muted-foreground"
             />
             {filtering && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="shrink-0 p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="shrink-0 p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -561,7 +561,7 @@ export function ImageBankPage() {
                   }}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative flex w-full items-center gap-2.5 overflow-hidden px-4 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                    "group relative flex w-full items-center gap-2.5 overflow-hidden px-4 py-2 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                     active ? "bg-accent" : "hover:bg-accent/50",
                   )}
                 >

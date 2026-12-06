@@ -58,7 +58,7 @@ export function SettingsPage() {
                     className={cn(
                       // Landing nav cell, turned vertical: ghost fill and an
                       // orange rule on the active entry.
-                      "flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                      "flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                       current
                         ? "bg-accent font-medium text-foreground shadow-[inset_2px_0_0_hsl(var(--brand))]"
                         : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
