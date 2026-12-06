@@ -474,7 +474,7 @@ mod tests {
     use super::*;
     use std::process::Command;
 
-    fn git(dir: &Path, args: &[&str]) {
+    fn git_cmd(dir: &Path, args: &[&str]) -> Command {
         let mut cmd = Command::new("git");
         // Git hooks (pre-push runs this suite) export GIT_DIR, GIT_INDEX_FILE
         // etc. Inherited, they make `git init`/`commit` in the temp dir act
@@ -484,21 +484,28 @@ mod tests {
                 cmd.env_remove(key);
             }
         }
-        let ok = cmd
-            .args([
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(dir)
-            .status()
-            .unwrap()
-            .success();
+        cmd.args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .current_dir(dir);
+        cmd
+    }
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = git_cmd(dir, args).status().unwrap().success();
         assert!(ok, "git {args:?} failed");
+    }
+
+    fn git_out(dir: &Path, args: &[&str]) -> String {
+        let out = git_cmd(dir, args).output().unwrap();
+        assert!(out.status.success(), "git {args:?} failed");
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
     }
 
     /// A repo with one commit: flows/a.yaml, shots/b.png, .gitignore (ignores *.log).
@@ -864,5 +871,94 @@ mod tests {
         assert!(read_file(p, "big.bin", &allowed)
             .unwrap_err()
             .starts_with("too_large:"));
+    }
+
+    /// `repo()` plus a linked worktree on branch `feat`, outside the main
+    /// work tree. Returns (main, worktree holder, worktree path).
+    fn repo_with_linked_worktree() -> (tempfile::TempDir, tempfile::TempDir, PathBuf) {
+        let main = repo();
+        let holder = tempfile::tempdir().unwrap();
+        let wt = holder.path().join("wt");
+        git(
+            main.path(),
+            &["worktree", "add", "-q", "-b", "feat", wt.to_str().unwrap()],
+        );
+        (main, holder, wt)
+    }
+
+    #[test]
+    fn info_in_a_linked_worktree_reports_its_own_branch() {
+        let (main, _holder, wt) = repo_with_linked_worktree();
+        std::fs::write(wt.join("flows/a.yaml"), "appId: wt\n").unwrap();
+        git(&wt, &["commit", "-qam", "on feat"]);
+        let g = info(&wt).unwrap().unwrap().git.unwrap();
+        assert_eq!(g.branch.as_deref(), Some("feat"));
+        assert_eq!(
+            g.head.as_deref(),
+            Some(git_out(&wt, &["rev-parse", "HEAD"]).as_str())
+        );
+        assert_eq!(g.github.map(|r| r.repo).as_deref(), Some("app"));
+        let m = info(main.path()).unwrap().unwrap().git.unwrap();
+        assert_eq!(m.branch.as_deref(), Some("main"));
+        assert_ne!(m.head, g.head);
+    }
+
+    #[test]
+    fn changes_in_a_linked_worktree_stay_in_that_worktree() {
+        let (main, _holder, wt) = repo_with_linked_worktree();
+        assert_eq!(changes(&wt).unwrap(), vec![]);
+        std::fs::write(wt.join("flows/a.yaml"), "appId: wt\n").unwrap();
+        std::fs::write(wt.join("flows/only-wt.yaml"), "x").unwrap();
+        assert_eq!(
+            summary(&changes(&wt).unwrap()),
+            vec![
+                ("flows/a.yaml".into(), Status::Modified),
+                ("flows/only-wt.yaml".into(), Status::Added),
+            ]
+        );
+        assert_eq!(changes(main.path()).unwrap(), vec![]);
+    }
+
+    /// The stat cache must come from the linked worktree's own index
+    /// (`.git/worktrees/<id>/index`), not the main one.
+    #[cfg(unix)]
+    #[test]
+    fn linked_worktree_uses_its_own_index_stat_cache() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_main, _holder, wt) = repo_with_linked_worktree();
+        let f = wt.join("shots/b.png");
+        let past = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+        std::fs::File::options()
+            .write(true)
+            .open(&f)
+            .unwrap()
+            .set_modified(past)
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        git(&wt, &["update-index", "--refresh"]);
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let listed = changes(&wt);
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(listed.unwrap(), vec![]);
+    }
+
+    #[test]
+    fn info_on_detached_head() {
+        let d = repo();
+        git(d.path(), &["checkout", "-q", "--detach"]);
+        let g = info(d.path()).unwrap().unwrap().git.unwrap();
+        assert_eq!(g.branch, None);
+        assert_eq!(g.head, Some(git_out(d.path(), &["rev-parse", "HEAD"])));
+    }
+
+    #[test]
+    fn info_reads_packed_refs() {
+        let d = repo();
+        git(d.path(), &["pack-refs", "--all", "--prune"]);
+        assert!(!d.path().join(".git/refs/heads/main").exists());
+        let g = info(d.path()).unwrap().unwrap().git.unwrap();
+        assert_eq!(g.branch.as_deref(), Some("main"));
+        assert_eq!(g.head, Some(git_out(d.path(), &["rev-parse", "HEAD"])));
+        assert_eq!(changes(d.path()).unwrap(), vec![]);
     }
 }
