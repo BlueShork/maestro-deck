@@ -313,15 +313,15 @@ pub fn parse_xml(xml: &str) -> AppResult<HierarchyTree> {
             .map_err(|e| AppError::HierarchyParse(e.to_string()))?
         {
             Event::Eof => break,
-            Event::Start(e) if e.name().as_ref() == b"node" => {
-                let node = build_node(&e, &mut next_index, &reader)?;
+            Event::Start(e) if e.name().as_ref() == "node" => {
+                let node = build_node(&e, &mut next_index)?;
                 stack.push(node);
             }
-            Event::Empty(e) if e.name().as_ref() == b"node" => {
-                let node = build_node(&e, &mut next_index, &reader)?;
+            Event::Empty(e) if e.name().as_ref() == "node" => {
+                let node = build_node(&e, &mut next_index)?;
                 push_complete(node, &mut stack, &mut top_level);
             }
-            Event::End(e) if e.name().as_ref() == b"node" => {
+            Event::End(e) if e.name().as_ref() == "node" => {
                 if let Some(node) = stack.pop() {
                     push_complete(node, &mut stack, &mut top_level);
                 }
@@ -390,11 +390,7 @@ fn build_root(children: Vec<UINode>, next_index: &mut usize) -> Option<UINode> {
     }
 }
 
-fn build_node(
-    e: &quick_xml::events::BytesStart<'_>,
-    next_index: &mut usize,
-    reader: &Reader<&[u8]>,
-) -> AppResult<UINode> {
+fn build_node(e: &quick_xml::events::BytesStart<'_>, next_index: &mut usize) -> AppResult<UINode> {
     let mut resource_id: Option<String> = None;
     let mut text: Option<String> = None;
     let mut content_desc: Option<String> = None;
@@ -411,14 +407,13 @@ fn build_node(
     let mut focused = false;
     let mut extra: HashMap<String, String> = HashMap::new();
 
-    let decoder = reader.decoder();
     for attr in e.attributes().flatten() {
         let key = attr.key.as_ref();
         // Spec-compliant attribute normalization turns literal tab/CR/LF
         // into spaces, but UiAutomator escapes newlines as `&#10;`, and
         // character references are preserved, so multi-line text survives.
         let value = attr
-            .decoded_and_normalized_value(XmlVersion::Implicit1_0, decoder)
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|err| AppError::HierarchyParse(err.to_string()))?;
         match key {
             // Note: we deliberately ignore the XML `index` attribute
@@ -429,28 +424,28 @@ fn build_node(
             // the inspector. The pre-order `next_index` counter below
             // matches what parse_maestro_json does and guarantees
             // uniqueness.
-            b"resource-id" => resource_id = non_empty(&value),
-            b"text" => text = non_empty(&value),
-            b"content-desc" => content_desc = non_empty(&value),
-            b"class" => class_name = value.to_string(),
-            b"package" => package = value.to_string(),
-            b"bounds" => {
+            "resource-id" => resource_id = non_empty(&value),
+            "text" => text = non_empty(&value),
+            "content-desc" => content_desc = non_empty(&value),
+            "class" => class_name = value.to_string(),
+            "package" => package = value.to_string(),
+            "bounds" => {
                 bounds = parse_bounds(&value)
                     .ok_or_else(|| AppError::HierarchyParse(format!("invalid bounds: {value}")))?
             }
-            b"clickable" => clickable = value == "true",
-            b"enabled" => enabled = value == "true",
-            b"focused" => focused = value == "true",
-            b"checkable"
-            | b"checked"
-            | b"selected"
-            | b"focusable"
-            | b"scrollable"
-            | b"hint"
-            | b"hintText"
-            | b"error"
-            | b"important-for-accessibility" => {
-                extra.insert(String::from_utf8_lossy(key).into_owned(), value.to_string());
+            "clickable" => clickable = value == "true",
+            "enabled" => enabled = value == "true",
+            "focused" => focused = value == "true",
+            "checkable"
+            | "checked"
+            | "selected"
+            | "focusable"
+            | "scrollable"
+            | "hint"
+            | "hintText"
+            | "error"
+            | "important-for-accessibility" => {
+                extra.insert(key.to_owned(), value.to_string());
             }
             _ => {}
         }
@@ -716,5 +711,177 @@ mod tests {
             \"children\":[]}";
         let tree = parse_maestro_json(raw).expect("parse");
         assert!(tree.root.is_some());
+    }
+
+    fn node_xml(attrs: &str) -> String {
+        format!("<hierarchy><node {attrs} bounds=\"[0,0][10,10]\" class=\"X\" package=\"p\"/></hierarchy>")
+    }
+
+    fn parse_one(attrs: &str) -> AppResult<UINode> {
+        parse_xml(&node_xml(attrs)).map(|t| t.root.expect("root"))
+    }
+
+    fn count_nodes(n: &UINode) -> usize {
+        1 + n.children.iter().map(count_nodes).sum::<usize>()
+    }
+
+    fn ids(n: &UINode, out: &mut Vec<String>) {
+        out.push(n.id.clone());
+        n.children.iter().for_each(|c| ids(c, out));
+    }
+
+    #[test]
+    fn decodes_predefined_and_numeric_entities() {
+        let n = parse_one(
+            r#"text="Tom &amp; Jerry &lt;3 &quot;hi&quot; &apos;yo&apos;" content-desc="Caf&#233; &#x1F680;""#,
+        )
+        .unwrap();
+        assert_eq!(n.text.as_deref(), Some(r#"Tom & Jerry <3 "hi" 'yo'"#));
+        assert_eq!(n.content_desc.as_deref(), Some("Café 🚀"));
+    }
+
+    #[test]
+    fn keeps_raw_non_ascii_text() {
+        let n = parse_one(r#"text="日本語 · Ελληνικά · emoji 🚀👍🏽" resource-id="com.x:id/çà""#)
+            .unwrap();
+        assert_eq!(n.text.as_deref(), Some("日本語 · Ελληνικά · emoji 🚀👍🏽"));
+        assert_eq!(n.resource_id.as_deref(), Some("com.x:id/çà"));
+    }
+
+    #[test]
+    fn literal_whitespace_in_attributes_is_normalized() {
+        // XML 1.0 attribute normalization: raw tab/CR/LF become spaces,
+        // CRLF collapses to one newline first, and only character references
+        // survive (see keeps_escaped_newlines_in_text).
+        let n = parse_one("text=\"a\tb\nc\r\nd\"").unwrap();
+        assert_eq!(n.text.as_deref(), Some("a b c d"));
+    }
+
+    #[test]
+    fn unknown_entity_is_a_parse_error() {
+        let err = parse_one(r#"text="&nbsp;""#).unwrap_err();
+        assert!(matches!(err, AppError::HierarchyParse(_)), "{err:?}");
+    }
+
+    #[test]
+    fn empty_attributes_become_none() {
+        let n = parse_one(r#"text="" resource-id="" content-desc="""#).unwrap();
+        assert_eq!((n.text, n.resource_id, n.content_desc), (None, None, None));
+    }
+
+    #[test]
+    fn mismatched_end_tag_errors() {
+        let res = parse_xml(
+            "<hierarchy><node bounds=\"[0,0][1,1]\" class=\"X\" package=\"p\"></nod></hierarchy>",
+        );
+        assert!(matches!(res, Err(AppError::HierarchyParse(_))));
+    }
+
+    #[test]
+    fn invalid_bounds_attribute_errors() {
+        let err = parse_one_with_bounds("[0,0][abc]").unwrap_err();
+        assert!(err.to_string().contains("invalid bounds"), "{err}");
+    }
+
+    fn parse_one_with_bounds(b: &str) -> AppResult<HierarchyTree> {
+        parse_xml(&format!(
+            "<hierarchy><node bounds=\"{b}\" class=\"X\" package=\"p\"/></hierarchy>"
+        ))
+    }
+
+    #[test]
+    fn ignores_declaration_comments_and_foreign_elements() {
+        let xml = r#"<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<!-- dumped by uiautomator -->
+<hierarchy rotation="0">
+  <meta foo="bar"/>
+  <node class="Root" package="p" bounds="[0,0][100,100]" unknown-attr="x">
+    <extra><node class="Inner" package="p" bounds="[0,0][50,50]" text="in"/></extra>
+  </node>
+</hierarchy>"#;
+        let root = parse_xml(xml).unwrap().root.unwrap();
+        assert_eq!(root.class_name, "Root");
+        assert_eq!(root.children.len(), 1);
+        assert_eq!(root.children[0].text.as_deref(), Some("in"));
+    }
+
+    #[test]
+    fn nested_nodes_keep_structure_and_unique_preorder_ids() {
+        let xml = r#"<hierarchy>
+<node class="A" package="p" bounds="[0,0][100,100]">
+  <node class="B" package="p" bounds="[0,0][50,50]">
+    <node class="C" package="p" bounds="[0,0][10,10]"/>
+    <node class="D" package="p" bounds="[10,0][20,10]"></node>
+  </node>
+  <node class="E" package="p" bounds="[50,50][100,100]"/>
+</node>
+</hierarchy>"#;
+        let root = parse_xml(xml).unwrap().root.unwrap();
+        let classes: Vec<&str> = root.children[0]
+            .children
+            .iter()
+            .map(|n| n.class_name.as_str())
+            .collect();
+        assert_eq!(root.class_name, "A");
+        assert_eq!(root.children[0].class_name, "B");
+        assert_eq!(classes, ["C", "D"]);
+        assert_eq!(root.children[1].class_name, "E");
+        let mut all = Vec::new();
+        ids(&root, &mut all);
+        assert_eq!(all, ["0", "1", "2", "3", "4"]);
+    }
+
+    #[test]
+    fn several_windows_are_wrapped_in_a_synthetic_root() {
+        let xml = r#"<hierarchy>
+<node class="StatusBar" package="sys" bounds="[0,0][1080,80]"/>
+<node class="App" package="app" bounds="[0,80][1080,2200]"><node class="Btn" package="app" bounds="[0,80][10,90]"/></node>
+<node class="NavBar" package="sys" bounds="[0,2200][1080,2400]"/>
+</hierarchy>"#;
+        let root = parse_xml(xml).unwrap().root.unwrap();
+        assert_eq!(root.class_name, "hierarchy");
+        assert_eq!(root.children.len(), 3);
+        assert_eq!(
+            (root.bounds.right, root.bounds.bottom),
+            (1080, 2400),
+            "synthetic root spans every window"
+        );
+        assert_eq!(count_nodes(&root), 5);
+        let mut all = Vec::new();
+        ids(&root, &mut all);
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), 5, "ids stay unique with the synthetic root");
+    }
+
+    #[test]
+    fn settings_fixture_full_shape_is_stable() {
+        let root = parse_xml(SETTINGS_DUMP).unwrap().root.unwrap();
+        let mut all = Vec::new();
+        ids(&root, &mut all);
+        let n = all.len();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), n, "ids are unique");
+        fn walk(n: &UINode, texts: &mut Vec<String>) {
+            if let Some(t) = &n.text {
+                texts.push(t.clone());
+            }
+            n.children.iter().for_each(|c| walk(c, texts));
+        }
+        let mut texts = Vec::new();
+        walk(&root, &mut texts);
+        assert_eq!(n, 13);
+        assert_eq!(
+            texts,
+            [
+                "Search settings",
+                "Wi-Fi",
+                "Connected to NeufBox-1234",
+                "Bluetooth",
+                "Battery",
+                "87%"
+            ]
+        );
     }
 }
