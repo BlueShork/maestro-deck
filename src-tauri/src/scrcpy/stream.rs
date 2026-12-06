@@ -50,7 +50,15 @@ pub struct FramePayload {
     pub pts_us: u64,
     pub is_config: bool,
     pub is_key: bool,
+    /// Sent as base64: serde turns a `Vec<u8>` into a JSON array of numbers,
+    /// ~4x the bytes and a main-thread parse per frame at 30-60 fps.
+    #[serde(serialize_with = "as_base64")]
     pub data: Vec<u8>,
+}
+
+fn as_base64<S: serde::Serializer>(data: &[u8], s: S) -> Result<S::Ok, S::Error> {
+    use base64::Engine as _;
+    s.serialize_str(&base64::engine::general_purpose::STANDARD.encode(data))
 }
 
 /// Stream metadata returned to the caller when the video socket is initialised.
@@ -184,6 +192,24 @@ where
             data: buf,
         });
     }
+}
+
+/// Video from an already-open byte stream (farm sessions relay it over a
+/// WebSocket): device name + codec meta, then packets. Unlike a local
+/// session there is no dummy byte and no control socket to open.
+pub async fn run_reader_session<R, S>(
+    mut reader: R,
+    sink: S,
+    abort: oneshot::Receiver<()>,
+) -> AppResult<()>
+where
+    R: AsyncReadExt + Unpin,
+    S: FrameSink,
+{
+    let device_name = read_device_name(&mut reader).await?;
+    let (codec_id, width, height) = read_codec_meta(&mut reader).await?;
+    info!(%device_name, codec_id, width, height, "remote video stream started");
+    read_frame_loop(reader, sink, abort).await
 }
 
 /// Returns Ok(None) on clean EOF before the next packet.
@@ -413,5 +439,48 @@ mod tests {
         });
         abort_tx.send(()).expect("send abort");
         task.await.expect("task joined");
+    }
+
+    #[tokio::test]
+    async fn reader_session_reads_the_header_then_frames() {
+        let (mut tx, rx) = duplex(64 * 1024);
+        let sink = CollectingSink::default();
+        let frames = sink.frames.clone();
+        let (_abort_tx, abort_rx) = oneshot::channel();
+        let task = tokio::spawn(run_reader_session(rx, sink, abort_rx));
+        let mut header = b"SM-S928B".to_vec();
+        header.resize(64, 0);
+        header.extend_from_slice(&0x6832_3634u32.to_be_bytes());
+        header.extend_from_slice(&472u32.to_be_bytes());
+        header.extend_from_slice(&1024u32.to_be_bytes());
+        tx.write_all(&header).await.unwrap();
+        tx.write_all(&frame_packet(PTS_FLAG_KEY | 5, &[1, 2, 3]))
+            .await
+            .unwrap();
+        drop(tx);
+        task.await.unwrap().unwrap();
+        let got = frames.lock().unwrap();
+        assert_eq!(got.len(), 1);
+        assert!(got[0].is_key);
+    }
+
+    #[test]
+    fn frame_payload_serializes_data_as_base64() {
+        let json = serde_json::to_value(FramePayload {
+            pts_us: 7,
+            is_config: false,
+            is_key: true,
+            data: vec![0, 0, 0, 1, 0x65, 0xff],
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "ptsUs": 7,
+                "isConfig": false,
+                "isKey": true,
+                "data": "AAAAAWX/",
+            })
+        );
     }
 }

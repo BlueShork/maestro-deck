@@ -13,7 +13,7 @@ Maestro Deck is pre-release. Only the latest tagged version receives security fi
 
 Please **do not** open a public GitHub issue for security problems.
 
-Email **blueshork.dev@gmail.com** with:
+Email **contact@maestrodeck.cloud** with:
 
 - A description of the issue
 - Steps to reproduce
@@ -26,7 +26,7 @@ in the release notes unless you prefer to remain anonymous.
 
 ## Scope
 
-Maestro Deck is an offline desktop app. The relevant attack surface includes:
+Maestro Deck is a local-first desktop app. The relevant attack surface includes:
 
 - The Tauri IPC bridge between the webview and the Rust backend
 - The local filesystem access granted via `tauri-plugin-fs`

@@ -1,12 +1,19 @@
 // Copyright (c) 2026 Ethan Morisset
 // SPDX-License-Identifier: BUSL-1.1
 
+export type Platform = "android" | "ios" | "web";
+
 export interface Device {
   serial: string;
   model: string;
   android_version: string;
   screen_width: number;
   screen_height: number;
+  platform: Platform;
+  os_version: string;
+  booted: boolean;
+  /** True only for physical iPhones (vs iOS simulators). */
+  physical: boolean;
 }
 
 export interface Bounds {
@@ -27,6 +34,17 @@ export interface UINode {
   clickable: boolean;
   enabled: boolean;
   focused: boolean;
+  /** Accessibility attributes (null when the source doesn't expose them). */
+  a11y?: {
+    checkable: boolean | null;
+    checked: boolean | null;
+    selected: boolean | null;
+    focusable: boolean | null;
+    scrollable: boolean | null;
+    hintText: string | null;
+    importantForAccessibility: boolean | null;
+    error: string | null;
+  };
   children: UINode[];
 }
 

@@ -6,8 +6,9 @@ import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 
-// Soft-pro palette — pastels on a deep navy base for dark, warm paper tones for
-// light. Tuned for YAML where the visual signal is key/value pairs and indent.
+// Landing palette — warm keys and strings on the flat #101013 base for dark,
+// the same hues deepened for the warm-paper light theme. The running line is
+// marked like the landing's CI demo: orange left rule over an orange wash.
 
 interface Palette {
   bg: string;
@@ -32,47 +33,47 @@ interface Palette {
 }
 
 const DARK: Palette = {
-  bg: "hsl(224 30% 8%)",
-  surface: "hsl(224 30% 6%)",
-  fg: "hsl(220 15% 82%)",
-  fgMuted: "hsl(220 12% 55%)",
-  selection: "hsl(210 70% 55% / 0.22)",
-  selectionMatch: "hsl(210 70% 55% / 0.10)",
-  caret: "hsl(210 100% 72%)",
-  activeLine: "hsl(220 30% 11%)",
-  activeLineGutter: "hsl(220 30% 13%)",
-  border: "hsl(220 25% 14%)",
-  key: "hsl(282 70% 78%)",
-  string: "hsl(34 80% 73%)",
-  number: "hsl(150 55% 68%)",
-  bool: "hsl(15 80% 70%)",
-  punct: "hsl(220 15% 50%)",
-  comment: "hsl(220 15% 38%)",
-  activeRunBg: "hsl(210 100% 60% / 0.10)",
-  activeRunBorder: "hsl(210 100% 65%)",
-  completionSelected: "hsl(210 70% 55% / 0.18)",
+  bg: "hsl(var(--background))", // default #101013
+  surface: "hsl(var(--popover))", // default #1a1a1e
+  fg: "hsl(60 20% 90%)",
+  fgMuted: "hsl(var(--muted-foreground))", // default #a1a1aa
+  selection: "hsl(var(--brand) / 0.24)",
+  selectionMatch: "hsl(var(--brand) / 0.12)",
+  caret: "hsl(var(--brand))", // default #fa500f
+  activeLine: "hsl(var(--foreground) / 0.025)",
+  activeLineGutter: "hsl(var(--foreground) / 0.04)",
+  border: "hsl(var(--border))", // default #27272b
+  key: "hsl(24 100% 64%)",
+  string: "hsl(42 100% 72%)",
+  number: "hsl(41 100% 50%)", // #ffaf00
+  bool: "hsl(6 100% 66%)",
+  punct: "hsl(240 4% 46%)",
+  comment: "hsl(240 5% 34%)",
+  activeRunBg: "hsl(var(--brand) / 0.12)",
+  activeRunBorder: "hsl(var(--brand))",
+  completionSelected: "hsl(var(--brand) / 0.20)",
 };
 
 const LIGHT: Palette = {
-  bg: "hsl(40 30% 99%)",
-  surface: "hsl(0 0% 100%)",
-  fg: "hsl(222 30% 20%)",
-  fgMuted: "hsl(222 15% 45%)",
-  selection: "hsl(210 80% 55% / 0.18)",
-  selectionMatch: "hsl(210 80% 55% / 0.10)",
-  caret: "hsl(222 80% 45%)",
-  activeLine: "hsl(220 40% 96%)",
-  activeLineGutter: "hsl(220 35% 93%)",
-  border: "hsl(220 20% 88%)",
-  key: "hsl(282 55% 42%)",
-  string: "hsl(20 70% 42%)",
-  number: "hsl(160 55% 32%)",
-  bool: "hsl(15 75% 48%)",
-  punct: "hsl(222 15% 45%)",
-  comment: "hsl(222 12% 55%)",
-  activeRunBg: "hsl(210 100% 50% / 0.10)",
-  activeRunBorder: "hsl(210 90% 50%)",
-  completionSelected: "hsl(210 80% 55% / 0.15)",
+  bg: "hsl(var(--background))",
+  surface: "hsl(var(--popover))",
+  fg: "hsl(240 9% 7%)",
+  fgMuted: "hsl(var(--muted-foreground))",
+  selection: "hsl(var(--brand) / 0.18)",
+  selectionMatch: "hsl(var(--brand) / 0.10)",
+  caret: "hsl(var(--brand))",
+  activeLine: "hsl(var(--surface))",
+  activeLineGutter: "hsl(var(--foreground) / 0.06)",
+  border: "hsl(var(--border))",
+  key: "hsl(17 90% 40%)",
+  string: "hsl(32 90% 30%)",
+  number: "hsl(1 80% 42%)",
+  bool: "hsl(345 75% 40%)",
+  punct: "hsl(240 4% 46%)",
+  comment: "hsl(240 4% 58%)",
+  activeRunBg: "hsl(var(--brand) / 0.10)",
+  activeRunBorder: "hsl(var(--brand))",
+  completionSelected: "hsl(var(--brand) / 0.14)",
 };
 
 function buildTheme(c: Palette, dark: boolean): Extension {
@@ -83,7 +84,7 @@ function buildTheme(c: Palette, dark: boolean): Extension {
         color: c.fg,
         backgroundColor: c.bg,
         fontSize: "13px",
-        fontFamily: '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace',
+        fontFamily: '"Space Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace',
         fontVariantLigatures: "common-ligatures contextual",
       },
       ".cm-scroller": {
@@ -92,7 +93,10 @@ function buildTheme(c: Palette, dark: boolean): Extension {
         padding: "10px 0",
       },
       ".cm-content": {
-        caretColor: c.caret,
+        // drawSelection() renders the caret as a .cm-cursor element; the
+        // native one has to stay hidden or both show at once. This overrides
+        // drawSelection's own base theme, which sets the same thing.
+        caretColor: "transparent",
         padding: "0",
       },
       ".cm-line": { padding: "0 14px" },
@@ -135,30 +139,35 @@ function buildTheme(c: Palette, dark: boolean): Extension {
         boxShadow: `inset 2px 0 0 ${c.activeRunBorder}`,
       },
       ".cm-gutterElement.cm-step-line-done": {
-        backgroundColor: "rgba(16,185,129,0.22)",
-        color: dark ? "rgb(110 231 183)" : "rgb(6 95 70)",
+        backgroundColor: dark ? "rgba(34,197,94,0.16)" : "rgba(34,197,94,0.22)",
+        color: dark ? "rgb(74 222 128)" : "rgb(21 101 52)",
         fontWeight: "600",
       },
       ".cm-gutterElement.cm-step-line-failed": {
-        backgroundColor: "rgba(239,68,68,0.22)",
-        color: dark ? "rgb(252 165 165)" : "rgb(127 29 29)",
+        backgroundColor: dark ? "rgba(225,5,0,0.2)" : "rgba(225,5,0,0.16)",
+        color: dark ? "rgb(255 120 110)" : "rgb(160 10 0)",
+        fontWeight: "600",
+      },
+      ".cm-gutterElement.cm-step-line-skipped": {
+        backgroundColor: dark ? "rgba(161,161,170,0.14)" : "rgba(113,113,122,0.14)",
+        color: dark ? "rgb(161 161 170)" : "rgb(82 82 91)",
         fontWeight: "600",
       },
       ".cm-gutterElement.cm-step-line-running": {
-        backgroundColor: "rgba(59,130,246,0.22)",
-        color: dark ? "rgb(147 197 253)" : "rgb(30 64 175)",
+        backgroundColor: dark ? "rgba(250,80,15,0.16)" : "rgba(250,80,15,0.2)",
+        color: dark ? "rgb(255 138 76)" : "rgb(170 50 5)",
         fontWeight: "600",
         animation: "cm-step-pulse 1.2s ease-in-out infinite",
       },
       "@keyframes cm-step-pulse": {
-        "0%, 100%": { backgroundColor: "rgba(59,130,246,0.18)" },
-        "50%": { backgroundColor: "rgba(59,130,246,0.36)" },
+        "0%, 100%": { backgroundColor: dark ? "rgba(250,80,15,0.12)" : "rgba(250,80,15,0.16)" },
+        "50%": { backgroundColor: dark ? "rgba(250,80,15,0.3)" : "rgba(250,80,15,0.34)" },
       },
       ".cm-tooltip": {
         backgroundColor: c.surface,
         color: c.fg,
         border: `1px solid ${c.border}`,
-        borderRadius: "8px",
+        borderRadius: "6px",
         boxShadow: dark ? "0 8px 24px -8px rgba(0,0,0,0.4)" : "0 8px 24px -8px rgba(0,0,0,0.15)",
       },
       ".cm-tooltip.cm-tooltip-autocomplete": {
@@ -212,9 +221,9 @@ function buildTheme(c: Palette, dark: boolean): Extension {
         color: c.fg,
         backgroundColor: c.surface,
         border: `1px solid ${c.border}`,
-        borderRadius: "10px",
+        borderRadius: "6px",
         boxShadow: dark
-          ? "0 10px 30px -12px rgba(0,0,0,0.5), 0 0 0 1px hsl(220 25% 18%)"
+          ? "0 10px 30px -12px rgba(0,0,0,0.5), 0 0 0 1px hsl(var(--border))"
           : "0 10px 30px -12px rgba(15,23,42,0.18)",
       },
       ".cm-panel.cm-search br": {
@@ -229,7 +238,7 @@ function buildTheme(c: Palette, dark: boolean): Extension {
           backgroundColor: c.bg,
           color: c.fg,
           border: `1px solid ${c.border}`,
-          borderRadius: "7px",
+          borderRadius: "4px",
           padding: "5px 10px",
           minWidth: "160px",
           fontFamily: "inherit",
@@ -271,13 +280,13 @@ function buildTheme(c: Palette, dark: boolean): Extension {
       ".cm-panel.cm-search button[name=next]": {
         backgroundColor: c.caret,
         borderColor: c.caret,
-        color: dark ? "hsl(224 35% 6%)" : "hsl(0 0% 100%)",
+        color: dark ? "hsl(240 9% 7%)" : "hsl(0 0% 100%)",
         fontWeight: "600",
       },
       ".cm-panel.cm-search button[name=next]:hover": {
         backgroundColor: c.caret,
         borderColor: c.caret,
-        color: dark ? "hsl(224 35% 6%)" : "hsl(0 0% 100%)",
+        color: dark ? "hsl(240 9% 7%)" : "hsl(0 0% 100%)",
         filter: "brightness(1.1)",
       },
       ".cm-panel.cm-search button[name=close]": {

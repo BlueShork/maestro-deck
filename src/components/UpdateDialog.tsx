@@ -1,18 +1,15 @@
 // Copyright (c) 2026 Ethan Morisset
 // SPDX-License-Identifier: BUSL-1.1
 
-import { Download, Loader2, RefreshCw } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { lazy, Suspense } from "react";
 
+import { PixelChevron, PixelMosaic, PixelWordmark } from "@/components/brand/Pixel";
 import { Button } from "@/components/ui/Button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/Dialog";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useUpdateStore } from "@/stores/updateStore";
+
+const ReleaseNotes = lazy(() => import("@/components/ReleaseNotes"));
 
 export function UpdateDialog() {
   const phase = useUpdateStore((s) => s.phase);
@@ -32,81 +29,104 @@ export function UpdateDialog() {
   const busy = phase === "downloading" || phase === "installing" || phase === "ready";
 
   return (
-    <Dialog
+    <DialogPrimitive.Root
       open={open}
       onOpenChange={(o) => {
         if (!o && !busy) reset();
       }}
     >
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {phase === "error"
-              ? "Update failed"
-              : available
-                ? `Update available — v${available.version}`
-                : "Update"}
-          </DialogTitle>
-          <DialogDescription>
-            {phase === "error"
-              ? "We couldn't complete the update. You can try again later."
-              : phase === "downloading"
-                ? "Downloading the new version…"
-                : phase === "installing" || phase === "ready"
-                  ? "Installing — Maestro Deck will restart in a moment."
-                  : "A new version of Maestro Deck is ready to install."}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/70 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        {/* Landing product panel: a warm block mosaic carrying the version,
+            then the notes and the light call to action. */}
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed left-1/2 top-1/2 z-[101] flex max-h-[min(640px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          onPointerDownOutside={(e) => {
+            if (busy) e.preventDefault();
+          }}
+        >
+          <PixelMosaic
+            cols={14}
+            rows={5}
+            palette={phase === "error" ? "red" : "orange"}
+            seed={7}
+            className="h-40 shrink-0 border-b border-border"
+          >
+            <div className="absolute bottom-0 left-0 flex items-center bg-background px-4 py-3">
+              <PixelWordmark className="w-36" />
+            </div>
+          </PixelMosaic>
 
-        {phase === "error" ? (
-          <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-            {error}
-          </p>
-        ) : available?.notes ? (
-          <ScrollArea className="max-h-72 rounded-md border border-border bg-muted/30 p-3">
-            <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-foreground">
-              {available.notes}
-            </pre>
-          </ScrollArea>
-        ) : null}
+          <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
+            <DialogPrimitive.Title asChild>
+              <div>
+                <p className="mono-label">{phase === "error" ? "Update failed" : "New version"}</p>
+                <p className="mt-1.5 font-display text-4xl font-medium leading-none tracking-[-0.045em]">
+                  {available ? `v${available.version}` : "Update"}
+                </p>
+              </div>
+            </DialogPrimitive.Title>
 
-        {phase === "downloading" ? (
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-primary transition-[width] duration-150"
-              style={{ width: `${downloadPercent}%` }}
-            />
+            {phase === "error" ? (
+              <p className="text-xs leading-relaxed text-destructive">{error}</p>
+            ) : busy ? (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm text-foreground">
+                  {phase === "downloading"
+                    ? "Downloading the new version…"
+                    : "Installing — Maestro Deck will restart in a moment."}
+                </p>
+                {/* Landing CI bar: stepped orange fill, green once done. */}
+                <div className="h-1.5 bg-surface">
+                  <div
+                    className={
+                      phase === "downloading"
+                        ? "h-full bg-brand transition-[width] duration-150 [transition-timing-function:steps(4,end)]"
+                        : "h-full bg-success"
+                    }
+                    style={{ width: `${phase === "downloading" ? downloadPercent : 100}%` }}
+                  />
+                </div>
+                <p className="font-mono text-[11px] uppercase tabular-nums text-muted-foreground">
+                  {phase === "downloading" ? `${downloadPercent.toFixed(0)}%` : "Restarting…"}
+                </p>
+              </div>
+            ) : available?.notes ? (
+              <ScrollArea className="min-h-0 flex-1 border-t border-border pt-3">
+                <div className="max-h-64 pr-3 text-xs leading-relaxed text-muted-foreground">
+                  <Suspense fallback={null}>
+                    <ReleaseNotes markdown={available.notes} />
+                  </Suspense>
+                </div>
+              </ScrollArea>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                A new version of Maestro Deck is ready to install.
+              </p>
+            )}
+
+            {phase === "available" || phase === "error" ? (
+              <div className="flex justify-end gap-2">
+                <DialogPrimitive.Close asChild>
+                  <Button variant="secondary" className="h-9 px-4">
+                    {phase === "error" ? "Dismiss" : "Later"}
+                  </Button>
+                </DialogPrimitive.Close>
+                {phase === "available" ? (
+                  <Button
+                    className="group h-9 gap-2.5 px-4"
+                    onClick={() => void downloadAndInstall()}
+                  >
+                    Install update
+                    <PixelChevron className="transition-transform duration-150 [transition-timing-function:steps(2,end)] group-hover:translate-x-[3px]" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-
-        <div className="mt-4 flex justify-end gap-2">
-          {phase === "available" ? (
-            <>
-              <Button variant="ghost" size="sm" onClick={reset}>
-                Later
-              </Button>
-              <Button size="sm" onClick={() => void downloadAndInstall()} className="gap-1.5">
-                <Download className="h-3.5 w-3.5" />
-                Download &amp; install
-              </Button>
-            </>
-          ) : phase === "error" ? (
-            <Button variant="outline" size="sm" onClick={reset} className="gap-1.5">
-              <RefreshCw className="h-3.5 w-3.5" />
-              Dismiss
-            </Button>
-          ) : (
-            <Button size="sm" disabled className="gap-1.5">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {phase === "downloading"
-                ? `${downloadPercent.toFixed(0)}%`
-                : phase === "installing"
-                  ? "Installing…"
-                  : "Restarting…"}
-            </Button>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

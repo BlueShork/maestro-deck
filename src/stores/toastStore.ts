@@ -10,26 +10,35 @@ export interface Toast {
   title: string;
   description?: string;
   variant: ToastVariant;
-  /** Controlled open state so Radix can run the exit animation. */
+  /** Controlled open state so SwipeToast can run the exit animation. */
   open: boolean;
   /** If true, skip the auto-dismiss timer — caller is responsible for
    *  calling `dismiss(id)` explicitly (used for long-running ops like
    *  the inspect-mode dump whose duration is unknown). */
   persistent?: boolean;
+  /** One inline button, e.g. "Open" on "ACME-123 created". Clicking it runs
+   *  `onClick` and dismisses the toast. */
+  action?: { label: string; onClick: () => void };
 }
 
 interface ToastState {
   toasts: Toast[];
   push: (t: Omit<Toast, "id" | "open">) => string;
-  /** Trigger the exit animation; the toast is removed from the list when Radix
-   *  signals it has finished closing via `setClosed`. */
+  /** Trigger the exit animation; the toast is removed from the list when
+   *  the toast card signals it has finished closing via `setClosed`. */
   dismiss: (id: string) => void;
   setClosed: (id: string) => void;
 }
 
-// Time the slide-out animation needs to complete before the new toast slides
-// in. Has to match Tailwind's `animate-out fade-out-0` default (~150ms).
+// Head start the outgoing toast gets to sink out before the new one rises in
+// its place (the card exit is ~180ms; the overlap is intentional).
 const SWAP_DELAY_MS = 180;
+
+// Toasts pushed but not yet inserted (waiting out SWAP_DELAY_MS), mapped to
+// whether they were dismissed meanwhile. A quick operation can finish — and
+// dismiss its toast — inside the delay; without this the dismiss hit nothing
+// and the toast appeared afterwards, stuck forever if persistent.
+const pending = new Map<string, { dismissed: boolean }>();
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
@@ -41,7 +50,11 @@ export const useToastStore = create<ToastState>((set, get) => ({
       set((s) => ({
         toasts: s.toasts.map((x) => (x.open ? { ...x, open: false } : x)),
       }));
+      pending.set(id, { dismissed: false });
       setTimeout(() => {
+        const dismissed = pending.get(id)?.dismissed ?? false;
+        pending.delete(id);
+        if (dismissed) return;
         set((s) => ({
           toasts: [...s.toasts.filter((x) => x.open), { ...t, id, open: true }],
         }));
@@ -51,20 +64,26 @@ export const useToastStore = create<ToastState>((set, get) => ({
     }
     return id;
   },
-  dismiss: (id) =>
+  dismiss: (id) => {
+    const waiting = pending.get(id);
+    if (waiting) {
+      waiting.dismissed = true;
+      return;
+    }
     set((s) => ({
       toasts: s.toasts.map((x) => (x.id === id ? { ...x, open: false } : x)),
-    })),
+    }));
+  },
   setClosed: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
 }));
 
 export const toast = {
-  info: (title: string, description?: string) =>
-    useToastStore.getState().push({ title, description, variant: "default" }),
-  success: (title: string, description?: string) =>
-    useToastStore.getState().push({ title, description, variant: "success" }),
-  error: (title: string, description?: string) =>
-    useToastStore.getState().push({ title, description, variant: "error" }),
+  info: (title: string, description?: string, action?: Toast["action"]) =>
+    useToastStore.getState().push({ title, description, variant: "default", action }),
+  success: (title: string, description?: string, action?: Toast["action"]) =>
+    useToastStore.getState().push({ title, description, variant: "success", action }),
+  error: (title: string, description?: string, action?: Toast["action"]) =>
+    useToastStore.getState().push({ title, description, variant: "error", action }),
   /** Snackbar-style, inverse-contrast toast — used for device actions
    *  (tap sent, swipe sent, etc.). Quick and unobtrusive. */
   action: (title: string, description?: string) =>

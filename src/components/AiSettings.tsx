@@ -2,17 +2,36 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
+import {
+  SettingsField,
+  SettingsSubgroup,
+  settingsInputClass,
+} from "@/components/settings/SettingsPrimitives";
 import { Button } from "@/components/ui/Button";
+import { Segmented } from "@/components/ui/Segmented";
 import { credentials } from "@/lib/chat/credentials";
+import { MAESTRODECK_MODEL } from "@/lib/chat/models";
 import { invalidateProvider } from "@/lib/chat/registry";
 import { cn } from "@/lib/utils";
-import type { ProviderId } from "@/types/chat";
+import { useChatStore } from "@/stores/chatStore";
+import { useCloudAuthStore } from "@/stores/cloudAuthStore";
+import type { ByokProviderId, ProviderId } from "@/types/chat";
+
+const PROVIDER_TABS: { id: ProviderId; label: string }[] = [
+  { id: "maestrodeck", label: "Maestro Deck" },
+  { id: "anthropic", label: "Anthropic" },
+  { id: "vertex", label: "Vertex AI" },
+];
 
 const REGIONS = ["us-east5", "us-central1", "europe-west1", "europe-west4", "asia-southeast1"];
 
 export function AiSettings() {
-  const [provider, setProvider] = useState<ProviderId>("anthropic");
+  // Open on the provider the chat is using, so its settings are what shows.
+  const [provider, setProvider] = useState<ProviderId>(
+    () => useChatStore.getState().currentProvider,
+  );
 
   // Anthropic
   const [apiKey, setApiKey] = useState("");
@@ -76,7 +95,7 @@ export function AiSettings() {
     }
   };
 
-  const clearProvider = async (id: ProviderId) => {
+  const clearProvider = async (id: ByokProviderId) => {
     setBusy(true);
     try {
       await credentials.clear(id);
@@ -98,40 +117,30 @@ export function AiSettings() {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-muted-foreground">AI assistant</span>
-        <p className="text-[11px] text-muted-foreground">
-          Bring your own key. Credentials are stored encrypted in a local Stronghold vault and never
-          leave this machine except when calling the provider you configure.
-        </p>
+    <SettingsSubgroup
+      title="Provider"
+      description="Where Billy's answers come from. Use Billy through your Maestro Deck account, or bring your own key — keys are stored encrypted in a local vault and only ever sent to the provider you pick."
+    >
+      <div className="flex">
+        <Segmented
+          aria-label="Provider"
+          items={PROVIDER_TABS.map((p) => ({ value: p.id, label: p.label }))}
+          value={provider}
+          onChange={setProvider}
+        />
       </div>
 
-      <div className="inline-flex rounded-md border border-border bg-muted/30 p-0.5 self-start">
-        {(["anthropic", "vertex"] as ProviderId[]).map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => setProvider(p)}
-            className={cn(
-              "rounded px-3 py-1 text-xs font-medium transition-colors",
-              provider === p
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
+      {provider === "maestrodeck" ? (
+        <MaestroDeckSettings />
+      ) : provider === "anthropic" ? (
+        <div className="flex flex-col gap-3">
+          <SettingsField
+            label={<>API key {anthropicSaved && <SavedTag />}</>}
+            htmlFor="ai-anthropic-key"
+            description="Create one at console.anthropic.com → API keys."
           >
-            {p === "anthropic" ? "Anthropic" : "Vertex AI"}
-          </button>
-        ))}
-      </div>
-
-      {provider === "anthropic" ? (
-        <div className="flex flex-col gap-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground">
-              API key {anthropicSaved && <em className="text-emerald-500">(saved)</em>}
-            </span>
             <input
+              id="ai-anthropic-key"
               type="password"
               value={apiKey}
               onChange={(e) => {
@@ -139,9 +148,9 @@ export function AiSettings() {
                 setAnthropicSaved(false);
               }}
               placeholder="sk-ant-…"
-              className="rounded border border-border bg-background px-2 py-1.5 font-mono text-xs"
+              className={settingsInputClass}
             />
-          </label>
+          </SettingsField>
           <div className="flex gap-2">
             <Button
               size="sm"
@@ -163,10 +172,10 @@ export function AiSettings() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground">GCP project ID</span>
+        <div className="flex flex-col gap-3">
+          <SettingsField label="GCP project ID" htmlFor="ai-vertex-project">
             <input
+              id="ai-vertex-project"
               type="text"
               value={projectId}
               onChange={(e) => {
@@ -174,18 +183,18 @@ export function AiSettings() {
                 setVertexSaved(false);
               }}
               placeholder="my-gcp-project"
-              className="rounded border border-border bg-background px-2 py-1.5 font-mono text-xs"
+              className={settingsInputClass}
             />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground">Region</span>
+          </SettingsField>
+          <SettingsField label="Region" htmlFor="ai-vertex-region">
             <select
+              id="ai-vertex-region"
               value={region}
               onChange={(e) => {
                 setRegion(e.target.value);
                 setVertexSaved(false);
               }}
-              className="rounded border border-border bg-background px-2 py-1.5 text-xs"
+              className={settingsInputClass}
             >
               {REGIONS.map((r) => (
                 <option key={r} value={r}>
@@ -193,12 +202,14 @@ export function AiSettings() {
                 </option>
               ))}
             </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground">
-              Service account JSON {vertexSaved && <em className="text-emerald-500">(saved)</em>}
-            </span>
+          </SettingsField>
+          <SettingsField
+            label={<>Service account JSON {vertexSaved && <SavedTag />}</>}
+            htmlFor="ai-vertex-sa"
+            description="A key for a service account with the Vertex AI User role."
+          >
             <textarea
+              id="ai-vertex-sa"
               value={serviceAccountJson}
               onChange={(e) => {
                 setServiceAccountJson(e.target.value);
@@ -206,9 +217,9 @@ export function AiSettings() {
               }}
               rows={4}
               placeholder='{"type":"service_account",…}'
-              className="resize-none rounded border border-border bg-background px-2 py-1.5 font-mono text-[10px]"
+              className={cn(settingsInputClass, "resize-none text-[10px]")}
             />
-          </label>
+          </SettingsField>
           <div className="flex gap-2">
             <Button
               size="sm"
@@ -236,13 +247,59 @@ export function AiSettings() {
       {status && (
         <div
           className={cn(
-            "rounded-md border px-2 py-1 text-[11px]",
+            "text-xs",
             status.kind === "ok"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
-              : "border-destructive/40 bg-destructive/10 text-destructive",
+              ? "bg-success/10 text-success"
+              : "bg-destructive/10 text-destructive",
           )}
         >
           {status.msg}
+        </div>
+      )}
+    </SettingsSubgroup>
+  );
+}
+
+function SavedTag() {
+  return <span className="ml-1 text-xs font-normal text-success">saved</span>;
+}
+
+/** Billy hosted by Maestro Deck: nothing to configure, only an account. */
+function MaestroDeckSettings() {
+  const navigate = useNavigate();
+  const user = useCloudAuthStore((s) => s.user);
+  const ready = useCloudAuthStore((s) => s.ready);
+  const inUse = useChatStore((s) => s.currentProvider === "maestrodeck");
+  const setChatProvider = useChatStore((s) => s.setProvider);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        The same Billy as in the Maestro Deck iPhone app, with every desktop tool: he sees the
+        device, taps, and writes and runs your flows. No key needed, free with a Maestro Deck
+        account. Your conversation is sent to Maestro Deck Cloud to be answered.
+      </p>
+      {!ready ? null : user ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">
+            Signed in as <span className="text-foreground">{user.email}</span>
+          </span>
+          <Button
+            size="sm"
+            onClick={() => setChatProvider("maestrodeck", MAESTRODECK_MODEL.id)}
+            disabled={inUse}
+          >
+            {inUse ? "Used by the chat" : "Use in the chat"}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">
+            Sign in to your Maestro Deck account to use it.
+          </span>
+          <Button size="sm" onClick={() => navigate("/account")}>
+            Sign in
+          </Button>
         </div>
       )}
     </div>

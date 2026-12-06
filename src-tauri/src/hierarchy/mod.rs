@@ -8,7 +8,7 @@
 //! React Native widgets, and accessibility metadata that raw `uiautomator dump`
 //! does not surface, and stays in sync with whatever Maestro CLI is installed.
 //!
-//! Fast path (opt-in): spawn `maestro studio` once to install+start the
+//! Fast path (opt-in): spawn a `maestro mcp` keeper once to install+start the
 //! on-device driver, then talk gRPC directly to it (port 7001 via adb
 //! forward). Bindings for that gRPC service are generated from
 //! `proto/maestro_android.proto` and re-exported via the `proto` submodule.
@@ -16,15 +16,18 @@
 //! `parse_xml` is kept for the unit-test fixture (UIAutomator XML format)
 //! and is also what consumes the driver's direct `ViewHierarchyResponse`.
 
+pub mod driver_keeper;
 pub mod grpc_client;
+pub mod ios;
 pub mod proto;
-pub mod studio;
+pub mod web;
 
 use std::collections::HashMap;
 use std::process::Command;
 
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
+use quick_xml::XmlVersion;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info};
 
@@ -63,7 +66,57 @@ pub struct UINode {
     pub clickable: bool,
     pub enabled: bool,
     pub focused: bool,
+    /// Accessibility attributes Maestro exposes but the inspector doesn't
+    /// need. Read by the `a11y` audit; defaults to "unknown" everywhere a
+    /// source doesn't provide them (iOS, web, older fixtures).
+    #[serde(default)]
+    pub a11y: A11yAttrs,
     pub children: Vec<UINode>,
+}
+
+/// Optional accessibility metadata. Every field is `None` when the source
+/// didn't report it, so rules can tell "false" apart from "not exposed".
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct A11yAttrs {
+    pub checkable: Option<bool>,
+    pub checked: Option<bool>,
+    pub selected: Option<bool>,
+    pub focusable: Option<bool>,
+    pub scrollable: Option<bool>,
+    pub hint_text: Option<String>,
+    pub important_for_accessibility: Option<bool>,
+    pub error: Option<String>,
+}
+
+impl A11yAttrs {
+    /// Builds the attributes from a key/value attribute map, accepting both
+    /// the UiAutomator XML names and the Maestro JSON names.
+    pub fn from_attr_map<'a, F>(get: F) -> Self
+    where
+        F: Fn(&str) -> Option<&'a str>,
+    {
+        let flag = |keys: &[&str]| keys.iter().find_map(|k| get(k)).map(|v| v == "true");
+        let text = |keys: &[&str]| {
+            keys.iter()
+                .find_map(|k| get(k))
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+        };
+        A11yAttrs {
+            checkable: flag(&["checkable"]),
+            checked: flag(&["checked"]),
+            selected: flag(&["selected"]),
+            focusable: flag(&["focusable"]),
+            scrollable: flag(&["scrollable"]),
+            hint_text: text(&["hintText", "hint"]),
+            important_for_accessibility: flag(&[
+                "important-for-accessibility",
+                "importantForAccessibility",
+            ]),
+            error: text(&["error"]),
+        }
+    }
 }
 
 #[derive(Debug, Default, Clone)]
@@ -103,7 +156,17 @@ pub fn dump_hierarchy(serial: &str) -> AppResult<HierarchyTree> {
         let attempt_start = std::time::Instant::now();
         let output = Command::new(&bin)
             .no_window()
-            .args(["--udid", serial, "hierarchy"])
+            // `--no-reinstall-driver`: by default maestro uninstalls +
+            // reinstalls the two driver APKs on every session open and
+            // uninstalls them on close (AndroidDriver.reinstallDriver=true).
+            // Each ADB install triggers MIUI/HyperOS's "Install via USB"
+            // Accept/Refuse popup on Xiaomi devices, so per-dump sessions
+            // turn inspect mode into a popup storm. With the flag, the
+            // driver installs once if missing and then persists; the
+            // `maestro mcp` keeper (which has no such flag) still reinstalls
+            // on its own start, keeping the driver fresh after maestro
+            // upgrades.
+            .args(["--udid", serial, "hierarchy", "--no-reinstall-driver"])
             .output()
             .map_err(|e| {
                 if e.kind() == std::io::ErrorKind::NotFound {
@@ -222,6 +285,7 @@ fn convert_maestro_node(node: MaestroNode, next_index: &mut usize) -> UINode {
         clickable: attrs.get("clickable").map(|s| s == "true").unwrap_or(false),
         enabled: attrs.get("enabled").map(|s| s == "true").unwrap_or(true),
         focused: attrs.get("focused").map(|s| s == "true").unwrap_or(false),
+        a11y: A11yAttrs::from_attr_map(|k| attrs.get(k).map(String::as_str)),
         children,
     }
 }
@@ -319,6 +383,7 @@ fn build_root(children: Vec<UINode>, next_index: &mut usize) -> Option<UINode> {
                 clickable: false,
                 enabled: true,
                 focused: false,
+                a11y: Default::default(),
                 children,
             })
         }
@@ -344,12 +409,16 @@ fn build_node(
     let mut clickable = false;
     let mut enabled = false;
     let mut focused = false;
+    let mut extra: HashMap<String, String> = HashMap::new();
 
     let decoder = reader.decoder();
     for attr in e.attributes().flatten() {
         let key = attr.key.as_ref();
+        // Spec-compliant attribute normalization turns literal tab/CR/LF
+        // into spaces, but UiAutomator escapes newlines as `&#10;`, and
+        // character references are preserved, so multi-line text survives.
         let value = attr
-            .decode_and_unescape_value(decoder)
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, decoder)
             .map_err(|err| AppError::HierarchyParse(err.to_string()))?;
         match key {
             // Note: we deliberately ignore the XML `index` attribute
@@ -372,6 +441,17 @@ fn build_node(
             b"clickable" => clickable = value == "true",
             b"enabled" => enabled = value == "true",
             b"focused" => focused = value == "true",
+            b"checkable"
+            | b"checked"
+            | b"selected"
+            | b"focusable"
+            | b"scrollable"
+            | b"hint"
+            | b"hintText"
+            | b"error"
+            | b"important-for-accessibility" => {
+                extra.insert(String::from_utf8_lossy(key).into_owned(), value.to_string());
+            }
             _ => {}
         }
     }
@@ -390,6 +470,7 @@ fn build_node(
         clickable,
         enabled,
         focused,
+        a11y: A11yAttrs::from_attr_map(|k| extra.get(k).map(String::as_str)),
         children: Vec::new(),
     })
 }
@@ -536,6 +617,15 @@ mod tests {
     }
 
     #[test]
+    fn keeps_escaped_newlines_in_text() {
+        let tree = parse_xml(
+            "<hierarchy><node text=\"Line 1&#10;Line 2\" bounds=\"[0,0][1,1]\" class=\"X\" package=\"p\"/></hierarchy>",
+        )
+        .expect("parse");
+        assert_eq!(tree.root.unwrap().text.as_deref(), Some("Line 1\nLine 2"));
+    }
+
+    #[test]
     fn truncated_xml_errors() {
         // Unclosed tag — quick-xml flags this on read.
         let res = parse_xml("<hierarchy><node bounds=\"[0,0][1,1]\" class=\"X\" package=\"p\"");
@@ -578,6 +668,44 @@ mod tests {
         assert_eq!(btn.text.as_deref(), Some("Sign in"));
         assert_eq!(btn.resource_id.as_deref(), Some("com.x:id/btn"));
         assert!(btn.clickable);
+    }
+
+    #[test]
+    fn keeps_accessibility_attributes_from_maestro_json() {
+        let json = r#"{"attributes": {
+            "bounds": "[0,0][200,100]", "class": "android.widget.Switch",
+            "checkable": "true", "checked": "false", "selected": "true",
+            "hintText": "Adresse e-mail", "error": "", "scrollable": "false"
+        }, "children": []}"#;
+        let root = parse_maestro_json(json).unwrap().root.unwrap();
+        assert_eq!(root.a11y.checkable, Some(true));
+        assert_eq!(root.a11y.checked, Some(false));
+        assert_eq!(root.a11y.selected, Some(true));
+        assert_eq!(root.a11y.hint_text.as_deref(), Some("Adresse e-mail"));
+        assert_eq!(root.a11y.error, None);
+        assert_eq!(root.a11y.important_for_accessibility, None);
+    }
+
+    #[test]
+    fn keeps_accessibility_attributes_from_xml() {
+        let xml = r#"<hierarchy><node class="android.widget.CheckBox" bounds="[0,0][100,100]" checkable="true" checked="true" focusable="true" clickable="true" enabled="true"/></hierarchy>"#;
+        let root = parse_xml(xml).unwrap().root.unwrap();
+        assert_eq!(root.a11y.checkable, Some(true));
+        assert_eq!(root.a11y.checked, Some(true));
+        assert_eq!(root.a11y.focusable, Some(true));
+        assert_eq!(root.a11y.selected, None);
+    }
+
+    #[test]
+    fn deserializes_node_without_a11y_field() {
+        // The front sends nodes back (suggest_selectors); older payloads
+        // have no `a11y` key.
+        let n: UINode = serde_json::from_str(
+            r#"{"id":"0","resource_id":null,"text":null,"content_desc":null,"class_name":"x","package":"p",
+                "bounds":{"left":0,"top":0,"right":1,"bottom":1},"clickable":false,"enabled":true,"focused":false,"children":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(n.a11y, A11yAttrs::default());
     }
 
     #[test]

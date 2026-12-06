@@ -16,6 +16,8 @@ export default [
       "vite.config.ts",
       "postcss.config.js",
       "eslint.config.js",
+      "playwright-report",
+      "test-results",
     ],
   },
   js.configs.recommended,
@@ -49,7 +51,11 @@ export default [
     },
     rules: {
       ...tsPlugin.configs.recommended.rules,
-      ...reactHooks.configs.recommended.rules,
+      // v6+ folds the React Compiler diagnostics (refs, set-state-in-effect,
+      // purity, …) into `recommended`. Keep the classic pair until the
+      // existing violations are cleaned up, then switch back to the preset.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": [
         "warn",
@@ -63,5 +69,14 @@ export default [
     rules: {
       "react-refresh/only-export-components": "off",
     },
+  },
+  {
+    // Playwright specs and config run in Node (the mock part runs in the page).
+    files: ["e2e/**/*.ts", "playwright.config.ts"],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+    // Playwright fixtures call `use(...)`, which is not a React hook.
+    rules: { "react-hooks/rules-of-hooks": "off" },
   },
 ];

@@ -6,8 +6,6 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   completionKeymap,
-  type CompletionContext,
-  type CompletionResult,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { search, searchKeymap } from "@codemirror/search";
@@ -22,6 +20,7 @@ import {
 import { yaml } from "@codemirror/legacy-modes/mode/yaml";
 import {
   Compartment,
+  EditorSelection,
   EditorState,
   RangeSet,
   RangeSetBuilder,
@@ -31,6 +30,7 @@ import {
 import {
   Decoration,
   type DecorationSet,
+  drawSelection,
   EditorView,
   GutterMarker,
   gutterLineClass,
@@ -40,43 +40,26 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { FileDown, FileUp, Save } from "lucide-react";
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/DropdownMenu";
-import { parseFlow } from "@/lib/flowAst";
-import maestroCommands from "@/lib/maestro-commands.json";
+import { useCanAskBilly } from "@/lib/chat/canAskBilly";
+import { clearIndentOnBlankLine } from "@/lib/editorCommands";
+import { maestroCompletions } from "@/lib/editorCompletions";
+import { parseFlow, type Step } from "@/lib/flowAst";
 
-import { Button } from "@/components/ui/Button";
+import { PanelAction, PanelHeader } from "@/components/PanelHeader";
+import { StepContextMenu } from "@/components/StepContextMenu";
 import { themeExtensions } from "@/lib/editor-theme";
-import { openFlowFile } from "@/lib/flow-io";
+import { openFlowFile, writeFlow } from "@/lib/flow-io";
+import { effectiveMode } from "@/lib/colorTheme";
 import { resolveTheme } from "@/lib/theme";
 import { useAutosave } from "@/lib/useAutosave";
 import { useFlowStore } from "@/stores/flowStore";
 import { useRunStore } from "@/stores/runStore";
-import { useSettingsStore } from "@/stores/settingsStore";
+import { activeColorTheme, useSettingsStore } from "@/stores/settingsStore";
 import { toast } from "@/stores/toastStore";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
-
-function maestroCompletions(ctx: CompletionContext): CompletionResult | null {
-  const word = ctx.matchBefore(/[\w-]*/);
-  if (!word || (word.from === word.to && !ctx.explicit)) return null;
-  return {
-    from: word.from,
-    options: maestroCommands.map(({ label, info }) => ({
-      label,
-      type: "keyword",
-      detail: "maestro",
-      description: info,
-    })) as unknown as CompletionResult["options"],
-  };
-}
 
 function renderCompletionDescription(completion: { description?: string }): Node | null {
   if (!completion.description) return null;
@@ -88,7 +71,7 @@ function renderCompletionDescription(completion: { description?: string }): Node
 
 const setActiveLine = StateEffect.define<number | null>();
 
-type StepStatus = "running" | "done" | "failed";
+type StepStatus = "running" | "done" | "failed" | "skipped";
 type StepStatusMap = Map<number, { status: StepStatus; endLine: number }>;
 
 const setStepStatuses = StateEffect.define<StepStatusMap>();
@@ -156,17 +139,23 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
   const steps = useRunStore((s) => s.steps);
   const setContent = useFlowStore((s) => s.setContent);
   const setCursor = useFlowStore((s) => s.setCursor);
-  const saved = useFlowStore((s) => s.saved);
   useAutosave();
 
   const themeMode = useSettingsStore((s) => s.theme);
+  const colorThemeCache = useSettingsStore(activeColorTheme);
 
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const themeCompartment = useRef(new Compartment());
   const syncingFromStore = useRef(false);
 
-  const [menu, setMenu] = useState<{ x: number; y: number; line: number } | null>(null);
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    step: Step;
+    snippet: string;
+  } | null>(null);
+  const canAskBilly = useCanAskBilly();
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -182,6 +171,11 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
         indentUnit.of("  "),
         bracketMatching(),
         closeBrackets(),
+        // Let CodeMirror draw the caret and selection itself. The native
+        // WebKit caret leaves a ghost behind when the selection is moved
+        // programmatically (every inspector insert does), and the theme's
+        // .cm-cursor / .cm-selectionLayer rules only apply to drawn ones.
+        drawSelection(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
         search({ top: true }),
@@ -199,6 +193,7 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
         }),
         keymap.of([
           ...closeBracketsKeymap,
+          { key: "Enter", run: clearIndentOnBlankLine },
           ...defaultKeymap,
           ...historyKeymap,
           ...completionKeymap,
@@ -207,14 +202,21 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
           indentWithTab,
         ]),
         StreamLanguage.define(yaml),
-        themeCompartment.current.of(themeExtensions(resolveTheme(themeMode))),
+        themeCompartment.current.of(
+          themeExtensions(effectiveMode(colorThemeCache, resolveTheme(themeMode))),
+        ),
         activeLineField,
         EditorView.lineWrapping,
         EditorView.updateListener.of((v) => {
           if (v.docChanged && !syncingFromStore.current) {
             setContent(v.state.doc.toString());
           }
-          if (v.selectionSet) {
+          // Guard: store-sync dispatches (syncingFromStore) must never
+          // overwrite the store's cursorLine — appendAction advances it
+          // intentionally and the mapped caret from a full-doc replace would
+          // land at the wrong position (typically end-of-file), breaking
+          // chained right-click inserts.
+          if (v.selectionSet && !syncingFromStore.current) {
             const head = v.state.selection.main.head;
             const line = v.state.doc.lineAt(head);
             setCursor(line.number, head - line.from + 1);
@@ -239,9 +241,27 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
     if (!view) return;
     const current = view.state.doc.toString();
     if (current === content) return;
+    // Read the store's cursorLine now (not a reactive dep) so we can park
+    // the visible caret at the insertion point after appendAction advances it.
+    // We intentionally use getState() rather than a reactive dep so this
+    // effect is only triggered by content changes, not cursor changes.
+    const { cursorLine } = useFlowStore.getState();
+    // Compute the character offset of the target line in the new content so
+    // we can move the caret there in the same dispatch as the doc replace.
+    // This avoids a second dispatch (which would be another selectionSet).
+    const lines = content.split("\n");
+    const clampedLine = Math.min(Math.max(cursorLine, 1), lines.length);
+    const anchor = lines.slice(0, clampedLine - 1).reduce((acc, l) => acc + l.length + 1, 0);
     syncingFromStore.current = true;
+    // Place the caret at the store's cursorLine so the editor scrolls to the
+    // insertion point (e.g. after a right-click insert via appendAction).
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: content },
+      selection: EditorSelection.cursor(anchor),
+      // A full-document replace loses CodeMirror's scroll anchor, so the
+      // viewport would land back at the top of a long flow. Ask explicitly
+      // for the caret to be revealed.
+      scrollIntoView: true,
     });
     syncingFromStore.current = false;
   }, [content]);
@@ -255,7 +275,7 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
     if (!view) return;
     const map: StepStatusMap = new Map();
     for (const s of steps) {
-      if (s.status === "running" || s.status === "done" || s.status === "failed") {
+      if (s.status !== "pending") {
         map.set(s.line, { status: s.status, endLine: s.endLine });
       }
     }
@@ -270,7 +290,9 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
     if (!view) return;
     const apply = () =>
       view.dispatch({
-        effects: themeCompartment.current.reconfigure(themeExtensions(resolveTheme(themeMode))),
+        effects: themeCompartment.current.reconfigure(
+          themeExtensions(effectiveMode(colorThemeCache, resolveTheme(themeMode))),
+        ),
       });
     apply();
     if (themeMode !== "system") return;
@@ -278,23 +300,28 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
     const listener = () => apply();
     mq.addEventListener("change", listener);
     return () => mq.removeEventListener("change", listener);
-  }, [themeMode]);
+  }, [themeMode, colorThemeCache]);
 
   const onEditorContextMenu = useCallback(
     (e: MouseEvent<HTMLDivElement>) => {
-      if (!onRunFrom) return;
+      if (!onRunFrom && !canAskBilly) return;
       const view = viewRef.current;
       if (!view) return;
       const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
       if (pos === null) return;
-      const clickedLine = view.state.doc.lineAt(pos).number;
-      const ast = parseFlow(view.state.doc.toString());
-      const target = ast.steps.find((s) => s.line >= clickedLine);
+      const doc = view.state.doc;
+      const clickedLine = doc.lineAt(pos).number;
+      const ast = parseFlow(doc.toString());
+      // The step the clicked line belongs to; between steps, the next one.
+      const target =
+        ast.steps.find((s) => clickedLine >= s.line && clickedLine <= s.endLine) ??
+        ast.steps.find((s) => s.line >= clickedLine);
       if (!target) return;
       e.preventDefault();
-      setMenu({ x: e.clientX, y: e.clientY, line: target.line });
+      const snippet = doc.sliceString(doc.line(target.line).from, doc.line(target.endLine).to);
+      setMenu({ x: e.clientX, y: e.clientY, step: target, snippet });
     },
-    [onRunFrom],
+    [onRunFrom, canAskBilly],
   );
 
   const onOpen = useCallback(async () => {
@@ -317,14 +344,13 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
         filters: [{ name: "Maestro flow", extensions: ["yaml", "yml"] }],
       });
       if (!picked) return;
-      await writeTextFile(picked, content);
-      saved(picked);
+      await writeFlow(picked);
       useWorkspaceStore.getState().setLastOpenFile(picked);
       toast.success("Saved", picked);
     } catch (err) {
       toast.error("Save failed", err instanceof Error ? err.message : String(err));
     }
-  }, [content, saved]);
+  }, []);
 
   const onSave = useCallback(async () => {
     if (!filePath) {
@@ -332,14 +358,13 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
       return;
     }
     try {
-      await writeTextFile(filePath, content);
-      saved(filePath);
+      await writeFlow(filePath);
       useWorkspaceStore.getState().setLastOpenFile(filePath);
       toast.success("Saved", filePath);
     } catch (err) {
       toast.error("Save failed", err instanceof Error ? err.message : String(err));
     }
-  }, [filePath, content, saved, onSaveAs]);
+  }, [filePath, onSaveAs]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -354,62 +379,44 @@ export function FlowEditor({ onRunFrom }: { onRunFrom?: (line: number) => void }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-xs font-medium tracking-tight">
-            {filePath ? filePath.split(/[\\/]/).pop() : "Untitled.yaml"}
-          </span>
-          {dirty ? (
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_hsl(45_100%_60%/0.5)]" />
-          ) : null}
-        </div>
-        <div className="flex items-center gap-1">
-          <Button size="xs" variant="ghost" onClick={() => void onOpen()}>
-            <FileUp className="h-3.5 w-3.5" />
-            Open
-          </Button>
-          <Button size="xs" variant="ghost" onClick={() => void onSave()}>
-            <Save className="h-3.5 w-3.5" />
-            Save
-          </Button>
-          <Button size="xs" variant="ghost" onClick={() => void onSaveAs()}>
-            <FileDown className="h-3.5 w-3.5" />
-            Save As
-          </Button>
-        </div>
-      </div>
+      <PanelHeader
+        title="Editor"
+        meta={
+          <>
+            <span className="min-w-0 truncate font-mono text-[11px] text-foreground">
+              {filePath ? filePath.split(/[\\/]/).pop() : "Untitled.yaml"}
+            </span>
+            {dirty ? (
+              <span className="h-1.5 w-1.5 shrink-0 bg-brand" title="Unsaved changes" />
+            ) : null}
+          </>
+        }
+      >
+        <PanelAction onClick={() => void onOpen()} title="Open a flow" aria-label="Open">
+          <FileUp className="h-3.5 w-3.5" />
+        </PanelAction>
+        <PanelAction wide onClick={() => void onSave()} title="Save">
+          <Save className="h-3.5 w-3.5" />
+          Save
+        </PanelAction>
+        <PanelAction onClick={() => void onSaveAs()} title="Save as" aria-label="Save As">
+          <FileDown className="h-3.5 w-3.5" />
+        </PanelAction>
+      </PanelHeader>
       <div
         ref={hostRef}
         className="min-h-0 flex-1 overflow-hidden"
         onContextMenu={onEditorContextMenu}
       />
-      {menu && onRunFrom ? (
-        <DropdownMenu open onOpenChange={(open) => !open && setMenu(null)}>
-          <DropdownMenuTrigger asChild>
-            <span
-              aria-hidden
-              style={{
-                position: "fixed",
-                left: menu.x,
-                top: menu.y,
-                width: 0,
-                height: 0,
-                pointerEvents: "none",
-              }}
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" sideOffset={0}>
-            <DropdownMenuItem
-              onSelect={() => {
-                const line = menu.line;
-                setMenu(null);
-                onRunFrom(line);
-              }}
-            >
-              Run from line {menu.line}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+      {menu ? (
+        <StepContextMenu
+          x={menu.x}
+          y={menu.y}
+          step={menu.step}
+          snippet={menu.snippet}
+          onRunFrom={onRunFrom}
+          onClose={() => setMenu(null)}
+        />
       ) : null}
     </div>
   );
