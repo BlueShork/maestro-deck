@@ -24,11 +24,12 @@ import { useDevicePickerStore } from "@/stores/devicePickerStore";
 import { useDeviceStore } from "@/stores/deviceStore";
 import { useInspectorStore } from "@/stores/inspectorStore";
 import { usePanelsStore } from "@/stores/panelsStore";
+import { PANEL_GROUPS, visiblePanels } from "@/lib/panelLayout";
 import { usePluginsStore } from "@/stores/pluginsStore";
 import { useRunStore } from "@/stores/runStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useCloudTargetStore } from "@/stores/cloudTargetStore";
-import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
+import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 
 // Mounted only while the assistant is open; its markdown stack stays out of
 // the startup bundle.
@@ -62,7 +63,7 @@ export function MainView() {
   const cloudTarget = useCloudTargetStore((s) => s.target);
   const cloudLive = cloudJob && cloudTarget ? { ...cloudJob, platform: cloudTarget } : null;
 
-  // `defaultSize` values within a PanelGroup must sum to 100 — react-
+  // `defaultSize` values within a Group must sum to 100 — react-
   // resizable-panels warns and normalizes otherwise. Since any panel
   // can be hidden, we compute the fill-sizes dynamically per siblings
   // count so the totals always balance regardless of visibility.
@@ -82,6 +83,28 @@ export function MainView() {
   const bottomVisible = panels.console;
   const mainTopSize = bottomVisible ? 100 - BOTTOM_MIN : 100;
   const mainBottomSize = 100 - mainTopSize;
+
+  // Each group saves one layout per set of visible panels, like v2's
+  // `autoSaveId` did, so hiding a panel and showing it again restores the
+  // sizes the user had dragged.
+  const showDevice = streamEnabled && panels.device;
+  const outerLayout = usePersistedLayout(
+    PANEL_GROUPS.outer,
+    visiblePanels(PANEL_GROUPS.outer, {
+      workspace: panels.workspace,
+      inspector: panels.inspector,
+      main: true,
+      chat: rightOpen,
+    }),
+  );
+  const mainLayout = usePersistedLayout(
+    PANEL_GROUPS.main,
+    visiblePanels(PANEL_GROUPS.main, { "main-top": true, "main-bottom": bottomVisible }),
+  );
+  const topLayout = usePersistedLayout(
+    PANEL_GROUPS.top,
+    visiblePanels(PANEL_GROUPS.top, { device: showDevice, editor: panels.editor }),
+  );
 
   const onRun = runOpenFlow;
   const onRunAll = runAllFlows;
@@ -132,45 +155,44 @@ export function MainView() {
           onStop={() => void onStop()}
         />
         <div className="min-h-0 flex-1">
-          <PanelGroup direction="horizontal" autoSaveId="maestro-deck.layout.outer">
+          <Group orientation="horizontal" {...outerLayout}>
             {panels.workspace ? (
               <>
-                <Panel id="workspace" order={1} defaultSize={WORKSPACE_SIZE} minSize={8}>
+                <Panel id="workspace" defaultSize={pct(WORKSPACE_SIZE)} minSize={pct(8)}>
                   <PanelShell id="workspace">
                     <WorkspaceTree />
                   </PanelShell>
                 </Panel>
-                <PanelResizeHandle className={RESIZE_HANDLE_H} />
+                <Separator className={RESIZE_HANDLE_H} />
               </>
             ) : null}
 
             {panels.inspector ? (
               <>
-                <Panel id="inspector" order={2} defaultSize={INSPECTOR_SIZE} minSize={10}>
+                <Panel id="inspector" defaultSize={pct(INSPECTOR_SIZE)} minSize={pct(10)}>
                   <PanelShell id="inspector">
                     <DeviceSelector />
                   </PanelShell>
                 </Panel>
-                <PanelResizeHandle className={RESIZE_HANDLE_H} />
+                <Separator className={RESIZE_HANDLE_H} />
               </>
             ) : null}
 
-            <Panel id="main" order={3} defaultSize={mainSize} minSize={30}>
-              <PanelGroup direction="vertical" autoSaveId="maestro-deck.layout.main.v2">
-                <Panel id="main-top" order={1} defaultSize={mainTopSize} minSize={20}>
-                  <PanelGroup direction="horizontal" autoSaveId="maestro-deck.layout.top">
-                    {streamEnabled && panels.device ? (
+            <Panel id="main" defaultSize={pct(mainSize)} minSize={pct(30)}>
+              <Group orientation="vertical" {...mainLayout}>
+                <Panel id="main-top" defaultSize={pct(mainTopSize)} minSize={pct(20)}>
+                  <Group orientation="horizontal" {...topLayout}>
+                    {showDevice ? (
                       <>
                         <Panel
                           id="device"
-                          order={1}
                           // Panels in the same group must have defaultSize
                           // values that sum to 100, otherwise the library
                           // warns and normalizes. Collapse to 100 when the
                           // sibling is hidden so we don't rely on
                           // normalization + avoid the console warning.
-                          defaultSize={panels.editor ? 55 : 100}
-                          minSize={20}
+                          defaultSize={pct(panels.editor ? 55 : 100)}
+                          minSize={pct(20)}
                         >
                           <PanelShell id="device">
                             <DevicePanelHeader />
@@ -190,33 +212,27 @@ export function MainView() {
                             </div>
                           </PanelShell>
                         </Panel>
-                        {panels.editor ? <PanelResizeHandle className={RESIZE_HANDLE_H} /> : null}
+                        {panels.editor ? <Separator className={RESIZE_HANDLE_H} /> : null}
                       </>
                     ) : null}
 
                     {panels.editor ? (
-                      <Panel
-                        id="editor"
-                        order={2}
-                        defaultSize={streamEnabled && panels.device ? 45 : 100}
-                        minSize={20}
-                      >
+                      <Panel id="editor" defaultSize={pct(showDevice ? 45 : 100)} minSize={pct(20)}>
                         <PanelShell id="editor">
                           <FlowEditor onRunFrom={onRunFrom} />
                         </PanelShell>
                       </Panel>
                     ) : null}
-                  </PanelGroup>
+                  </Group>
                 </Panel>
 
                 {panels.console ? (
                   <>
-                    <PanelResizeHandle className={RESIZE_HANDLE_V} />
+                    <Separator className={RESIZE_HANDLE_V} />
                     <Panel
                       id="main-bottom"
-                      order={2}
-                      defaultSize={mainBottomSize}
-                      minSize={BOTTOM_MIN}
+                      defaultSize={pct(mainBottomSize)}
+                      minSize={pct(BOTTOM_MIN)}
                     >
                       <PanelShell id="console">
                         <RunConsole />
@@ -224,13 +240,13 @@ export function MainView() {
                     </Panel>
                   </>
                 ) : null}
-              </PanelGroup>
+              </Group>
             </Panel>
 
             {rightOpen ? (
               <>
-                <PanelResizeHandle className={RESIZE_HANDLE_H} />
-                <Panel id="chat" order={4} defaultSize={CHAT_SIZE} minSize={20} maxSize={50}>
+                <Separator className={RESIZE_HANDLE_H} />
+                <Panel id="chat" defaultSize={pct(CHAT_SIZE)} minSize={pct(20)} maxSize={pct(50)}>
                   {chatOpen ? (
                     <Suspense fallback={null}>
                       <ChatPanel />
@@ -241,7 +257,7 @@ export function MainView() {
                 </Panel>
               </>
             ) : null}
-          </PanelGroup>
+          </Group>
         </div>
       </div>
       <ScreenshotReview />
@@ -278,11 +294,26 @@ function DevicePanelHeader() {
   );
 }
 
+/** v4 reads numeric sizes as pixels; every size here is a percentage. */
+function pct(n: number): string {
+  return `${n}%`;
+}
+
+/** Layout persistence for one `Group`, keyed by its visible panels. */
+function usePersistedLayout(group: { id: string }, panelIds: string[]) {
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: group.id,
+    panelIds,
+    storage: localStorage,
+  });
+  return { defaultLayout, onLayoutChanged };
+}
+
 /** The hairline between horizontally-stacked panels is the handle itself:
  *  1px of --border that turns orange under the cursor or while dragging,
  *  with a wider invisible hit area so it stays easy to grab. */
 const RESIZE_HANDLE_H =
-  "relative w-px bg-border transition-colors after:absolute after:inset-y-0 after:-left-1 after:-right-1 after:content-[''] data-[resize-handle-state=hover]:bg-brand data-[resize-handle-state=drag]:bg-brand";
+  "relative w-px bg-border transition-colors after:absolute after:inset-y-0 after:-left-1 after:-right-1 after:content-[''] data-[separator=hover]:bg-brand data-[separator=active]:bg-brand";
 /** Same, rotated for vertically-stacked panels. */
 const RESIZE_HANDLE_V =
-  "relative h-px bg-border transition-colors after:absolute after:inset-x-0 after:-top-1 after:-bottom-1 after:content-[''] data-[resize-handle-state=hover]:bg-brand data-[resize-handle-state=drag]:bg-brand";
+  "relative h-px bg-border transition-colors after:absolute after:inset-x-0 after:-top-1 after:-bottom-1 after:content-[''] data-[separator=hover]:bg-brand data-[separator=active]:bg-brand";
