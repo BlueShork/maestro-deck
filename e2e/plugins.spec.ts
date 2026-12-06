@@ -1,7 +1,7 @@
 import type { Frame } from "@playwright/test";
 
 import { expect, test, type App } from "./support/app";
-import { WS, withWorkspace } from "./support/data";
+import { APP_VERSION, WS, withWorkspace } from "./support/data";
 
 test.use({
   userAgent:
@@ -302,7 +302,7 @@ test.describe("plugin panel and bridge", () => {
 
     expect(await rpc(frame, "app.info")).toMatchObject({
       ok: true,
-      result: { appVersion: "1.2.0", platform: "windows" },
+      result: { appVersion: APP_VERSION, platform: "windows" },
     });
 
     expect((await rpc(frame, "storage.set", { key: "brand", value: { color: "#f60" } })).ok).toBe(

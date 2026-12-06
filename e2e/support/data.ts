@@ -1,7 +1,16 @@
 // Copyright (c) 2026 Ethan Morisset
 // SPDX-License-Identifier: BUSL-1.1
 
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+
+/** The version the app shows: Vite injects `__APP_VERSION__` from package.json. */
+export const APP_VERSION: string = JSON.parse(
+  readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+).version;
+
+/** Toolbar button that shows the app version and checks for updates. */
+export const VERSION_BUTTON = { name: `v${APP_VERSION}`, exact: true } as const;
 
 export const WS = "/Users/me/flows";
 
