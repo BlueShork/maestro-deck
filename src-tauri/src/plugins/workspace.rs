@@ -475,7 +475,16 @@ mod tests {
     use std::process::Command;
 
     fn git(dir: &Path, args: &[&str]) {
-        let ok = Command::new("git")
+        let mut cmd = Command::new("git");
+        // Git hooks (pre-push runs this suite) export GIT_DIR, GIT_INDEX_FILE
+        // etc. Inherited, they make `git init`/`commit` in the temp dir act
+        // on the repository being pushed instead, committing over its tree.
+        for (key, _) in std::env::vars_os() {
+            if key.to_string_lossy().starts_with("GIT_") {
+                cmd.env_remove(key);
+            }
+        }
+        let ok = cmd
             .args([
                 "-c",
                 "user.name=t",
