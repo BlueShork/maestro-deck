@@ -183,6 +183,99 @@ fn convert(node: AxElement, next_index: &mut usize, screen: Option<(i32, i32)>) 
     }
 }
 
+/// XCUIElementType raw values used by the landscape fix-up.
+const APPLICATION: i64 = 2;
+const STATUS_BAR: i64 = 25;
+
+fn near(a: f64, b: f64) -> bool {
+    (a - b).abs() <= b.abs() * 0.01 + 1.0
+}
+
+/// The first Application element with a real frame (breadth-first).
+fn application_frame(root: &AxElement) -> Option<(f64, f64)> {
+    let mut queue = std::collections::VecDeque::from([root]);
+    while let Some(n) = queue.pop_front() {
+        if n.element_type == APPLICATION {
+            if let Some(f) = &n.frame {
+                if f.w > 0.0 && f.h > 0.0 {
+                    return Some((f.w, f.h));
+                }
+            }
+        }
+        queue.extend(n.children.iter());
+    }
+    None
+}
+
+/// A subtree reported in native portrait space inside a landscape app of
+/// `w` x `h`: a full-screen portrait window, or the vertical status bar.
+fn is_portrait_native(n: &AxElement, w: f64, h: f64) -> bool {
+    let Some(f) = &n.frame else { return false };
+    let full_window = near(f.x, 0.0) && near(f.y, 0.0) && near(f.w, h) && near(f.h, w);
+    let status_bar = n.element_type == STATUS_BAR && near(f.h, w) && f.w < h / 4.0;
+    full_window || status_bar
+}
+
+fn find_portrait_status_bar(n: &AxElement, w: f64, h: f64) -> Option<&AxFrame> {
+    if n.element_type == STATUS_BAR && is_portrait_native(n, w, h) {
+        return n.frame.as_ref();
+    }
+    n.children
+        .iter()
+        .find_map(|c| find_portrait_status_bar(c, w, h))
+}
+
+/// Rotates a portrait frame into the `w` x `h` landscape screen. The status bar
+/// is the landscape TOP edge: on the portrait right edge (`top_is_right`), the
+/// portrait x axis runs bottom-up in landscape, otherwise top-down.
+fn rotate_subtree(n: &mut AxElement, w: f64, h: f64, top_is_right: bool) {
+    if let Some(f) = n.frame.as_mut() {
+        if f.w > 0.0 || f.h > 0.0 {
+            let (x, y, fw, fh) = (f.x, f.y, f.w, f.h);
+            if top_is_right {
+                f.x = y;
+                f.y = h - (x + fw);
+            } else {
+                f.x = w - (y + fh);
+                f.y = x;
+            }
+            f.w = fh;
+            f.h = fw;
+        }
+    }
+    for c in &mut n.children {
+        rotate_subtree(c, w, h, top_is_right);
+    }
+}
+
+fn rotate_where_portrait(n: &mut AxElement, w: f64, h: f64, top_is_right: bool) -> bool {
+    if is_portrait_native(n, w, h) {
+        rotate_subtree(n, w, h, top_is_right);
+        return true;
+    }
+    let mut any = false;
+    for c in &mut n.children {
+        any |= rotate_where_portrait(c, w, h, top_is_right);
+    }
+    any
+}
+
+/// On an iPad home screen in landscape, XCTest reports the Application frame
+/// in landscape but SpringBoard's windows and status bar in native portrait,
+/// so the inspector drew every box rotated. Rotates those subtrees into the
+/// landscape screen space; an app whose frames are already landscape is left
+/// alone. Returns `Some(())` when anything was rotated.
+fn rotate_portrait_native_subtrees(root: &mut AxElement) -> Option<()> {
+    let (w, h) = application_frame(root)?;
+    if w <= h {
+        return None;
+    }
+    // Default (no status bar in the tree): the orientation seen on the farm.
+    let top_is_right =
+        find_portrait_status_bar(root, w, h).map_or(true, |f| f.x + f.w / 2.0 > h / 2.0);
+    rotate_where_portrait(root, w, h, top_is_right).then_some(())
+}
+
 /// v2.5.1 wraps the tree as `{ "depth": N, "axElement": { … } }`. `axElement`
 /// is required, so this only deserializes the wrapped shape (a bare AXElement
 /// has no `axElement` key and falls through to the legacy path below).
@@ -212,6 +305,12 @@ pub fn parse_ios_axelement(raw: &str, screen: Option<(i32, i32)>) -> AppResult<H
         Err(_) => serde_json::from_str(json)
             .map_err(|e| AppError::HierarchyParse(format!("AXElement parse error: {e}")))?,
     };
+    let mut root = root;
+    let screen = rotate_portrait_native_subtrees(&mut root).map_or(screen, |_| {
+        // The tree is now in landscape space: a portrait screen size (e.g. a
+        // registry value) would clamp it, so match the screen to it.
+        screen.map(|(w, h)| if w < h { (h, w) } else { (w, h) })
+    });
     let mut next_index = 0usize;
     Ok(HierarchyTree {
         root: Some(convert(root, &mut next_index, screen)),
@@ -374,5 +473,150 @@ mod tests {
             "title":"","value":"typed","label":"","elementType":49,"enabled":true,"children":[]}"#;
         let tree = parse_ios_axelement(json, None).expect("parse");
         assert_eq!(tree.root.unwrap().text.as_deref(), Some("typed"));
+    }
+
+    fn find<'a>(node: &'a UINode, text: &str) -> Vec<&'a UINode> {
+        let mut out = Vec::new();
+        let hit = [&node.text, &node.content_desc, &node.resource_id]
+            .iter()
+            .any(|v| v.as_deref() == Some(text));
+        if hit {
+            out.push(node);
+        }
+        for c in &node.children {
+            out.extend(find(c, text));
+        }
+        out
+    }
+
+    fn sized(nodes: Vec<&UINode>) -> &UINode {
+        nodes
+            .into_iter()
+            .find(|n| n.bounds.right > n.bounds.left)
+            .expect("a node with a non-empty frame")
+    }
+
+    const IPAD_LANDSCAPE: &str =
+        include_str!("../../tests/fixtures/ios_ipad_landscape_springboard.json");
+
+    /// iPad Air 11" home screen in landscape (1180x820 pt): XCTest reports the
+    /// Application frame in landscape but every SpringBoard window and the
+    /// status bar in native portrait (820x1180). Captured from a farm iPad.
+    #[test]
+    fn ipad_landscape_springboard_is_rotated_into_screen_space() {
+        let tree = parse_ios_axelement(IPAD_LANDSCAPE, Some((1180, 820))).expect("parse");
+        let root = tree.root.as_ref().expect("root");
+
+        // Portrait (650,144 96x72) → landscape top-left of the home grid.
+        let clock = sized(find(root, "Clock"));
+        assert_eq!(
+            (
+                clock.bounds.left,
+                clock.bounds.top,
+                clock.bounds.right,
+                clock.bounds.bottom
+            ),
+            (144, 74, 216, 170)
+        );
+        // Portrait Y=964 → landscape top-right.
+        let phone = sized(find(root, "Phone"));
+        assert_eq!((phone.bounds.left, phone.bounds.top), (964, 74));
+        // Dock icon: portrait (27.5,196 68x68) → landscape bottom-left.
+        let messages = sized(find(root, "Messages"));
+        assert_eq!(
+            (
+                messages.bounds.left,
+                messages.bounds.top,
+                messages.bounds.right,
+                messages.bounds.bottom
+            ),
+            (196, 725, 264, 793)
+        );
+        // Status bar clock sits at the top-left of the landscape screen.
+        let time = find(root, "1:37\u{202f}PM")
+            .into_iter()
+            .find(|n| n.class_name == "StaticText")
+            .expect("status bar time");
+        assert!(
+            time.bounds.top < 20 && time.bounds.left < 80,
+            "{:?}",
+            time.bounds
+        );
+        // The home grid now spans the whole landscape screen.
+        let grid = sized(find(root, "Home screen icons"));
+        assert_eq!(
+            (
+                grid.bounds.left,
+                grid.bounds.top,
+                grid.bounds.right,
+                grid.bounds.bottom
+            ),
+            (0, 0, 1180, 820)
+        );
+    }
+
+    /// The farm agent scales frames to video pixels (x2): same rotation.
+    #[test]
+    fn ipad_landscape_rotation_works_in_pixels() {
+        let json = r#"{"axElement":{"elementType":0,"frame":{"X":0,"Y":0,"Width":0,"Height":0},"children":[
+            {"elementType":2,"frame":{"X":0,"Y":0,"Width":2360,"Height":1640},"children":[
+                {"elementType":4,"frame":{"X":0,"Y":0,"Width":1640,"Height":2360},"children":[
+                    {"elementType":44,"label":"Clock","frame":{"X":1300,"Y":288,"Width":192,"Height":144}}]}]},
+            {"elementType":0,"frame":{"X":0,"Y":0,"Width":0,"Height":0},"children":[
+                {"elementType":25,"frame":{"X":1576,"Y":0,"Width":64,"Height":2360}}]}]}}"#;
+        let tree = parse_ios_axelement(json, Some((2360, 1640))).expect("parse");
+        let clock = sized(find(tree.root.as_ref().unwrap(), "Clock"));
+        assert_eq!(
+            (
+                clock.bounds.left,
+                clock.bounds.top,
+                clock.bounds.right,
+                clock.bounds.bottom
+            ),
+            (288, 148, 432, 340)
+        );
+    }
+
+    /// Status bar on the LEFT portrait edge: the device is turned the other
+    /// way, so the rotation goes the other way too.
+    #[test]
+    fn ipad_landscape_other_direction_follows_the_status_bar() {
+        let json = r#"{"axElement":{"elementType":0,"frame":{"X":0,"Y":0,"Width":0,"Height":0},"children":[
+            {"elementType":2,"frame":{"X":0,"Y":0,"Width":1180,"Height":820},"children":[
+                {"elementType":4,"frame":{"X":0,"Y":0,"Width":820,"Height":1180},"children":[
+                    {"elementType":44,"label":"Clock","frame":{"X":74,"Y":964,"Width":96,"Height":72}}]}]},
+            {"elementType":0,"frame":{"X":0,"Y":0,"Width":0,"Height":0},"children":[
+                {"elementType":25,"frame":{"X":0,"Y":0,"Width":32,"Height":1180}}]}]}}"#;
+        let tree = parse_ios_axelement(json, Some((1180, 820))).expect("parse");
+        let clock = sized(find(tree.root.as_ref().unwrap(), "Clock"));
+        // x' = W - (y + h) = 1180 - 1036 = 144, y' = x = 74.
+        assert_eq!(
+            (
+                clock.bounds.left,
+                clock.bounds.top,
+                clock.bounds.right,
+                clock.bounds.bottom
+            ),
+            (144, 74, 216, 170)
+        );
+    }
+
+    /// A landscape app whose own windows are already landscape: untouched.
+    #[test]
+    fn landscape_app_with_landscape_windows_is_untouched() {
+        let json = r#"{"axElement":{"elementType":2,"frame":{"X":0,"Y":0,"Width":1180,"Height":820},"children":[
+            {"elementType":4,"frame":{"X":0,"Y":0,"Width":1180,"Height":820},"children":[
+                {"elementType":9,"label":"Go","frame":{"X":100,"Y":50,"Width":80,"Height":40}}]}]}}"#;
+        let tree = parse_ios_axelement(json, Some((1180, 820))).expect("parse");
+        let go = sized(find(tree.root.as_ref().unwrap(), "Go"));
+        assert_eq!(
+            (
+                go.bounds.left,
+                go.bounds.top,
+                go.bounds.right,
+                go.bounds.bottom
+            ),
+            (100, 50, 180, 90)
+        );
     }
 }
