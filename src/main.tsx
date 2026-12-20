@@ -5,6 +5,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import App from "./App";
+import { migrateLegacyPanelLayouts } from "./lib/panelLayout";
 // Landing typefaces, bundled locally (offline app): Inter for text, Inter
 // Tight for display headings, Space Mono for uppercase labels and code.
 import "@fontsource-variable/inter";
@@ -34,6 +35,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
 });
+
+// react-resizable-panels v4 reads saved layouts under new keys; move the v2
+// ones before the first render reads them.
+migrateLegacyPanelLayouts(localStorage);
 
 const SPLASH_MIN_MS = 970;
 const mountedAt = performance.now();
