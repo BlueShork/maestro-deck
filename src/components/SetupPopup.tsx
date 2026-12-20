@@ -70,7 +70,7 @@ function CheckRow({
             type="button"
             onClick={() => void install(check.id as "maestro" | "java")}
             disabled={installingId !== null}
-            className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             Install
           </button>
@@ -81,7 +81,7 @@ function CheckRow({
             title={MANUAL_COMMANDS[check.id]}
             aria-label={`Copy install command for ${check.id}`}
             onClick={() => void navigator.clipboard.writeText(MANUAL_COMMANDS[check.id] ?? "")}
-            className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Copy className="h-3 w-3" />
           </button>
@@ -178,7 +178,7 @@ export function SetupPopup() {
         type="button"
         data-setup-popup
         onClick={() => setCollapsed(false)}
-        className="fixed bottom-4 right-4 z-[70] flex items-center gap-2 rounded-md border border-warning/40 bg-popover px-3 py-1.5 text-xs shadow-[0_20px_40px_-16px_rgba(0,0,0,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="fixed bottom-4 right-4 z-[70] flex items-center gap-2 rounded-md border border-warning/40 bg-popover px-3 py-1.5 text-xs shadow-[0_20px_40px_-16px_rgba(0,0,0,0.6)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="h-1.5 w-1.5 animate-pulse bg-warning" aria-hidden />
         Setup incomplete ({okCount}/{blockingChecks.length})
@@ -205,7 +205,7 @@ export function SetupPopup() {
               type="button"
               aria-label="Collapse"
               onClick={() => setCollapsed(true)}
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronDown className="h-3.5 w-3.5" />
             </button>
@@ -232,7 +232,7 @@ export function SetupPopup() {
               type="button"
               onClick={() => void refresh()}
               disabled={checking}
-              className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {checking ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
               Re-check

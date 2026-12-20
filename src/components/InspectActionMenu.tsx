@@ -249,7 +249,7 @@ export function InspectActionMenu({ x, y, node, selectors, onClose }: InspectAct
                   "flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors",
                   disabled
                     ? "cursor-not-allowed text-muted-foreground/50"
-                    : "hover:bg-accent hover:shadow-[inset_2px_0_0_hsl(var(--brand))] focus-visible:outline-none focus-visible:bg-accent",
+                    : "hover:bg-accent hover:shadow-[inset_2px_0_0_hsl(var(--brand))] focus-visible:outline-hidden focus-visible:bg-accent",
                 )}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -318,7 +318,7 @@ function SelectorSubmenu({
                 onCloseSubmenu();
               }
             }}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-accent hover:shadow-[inset_2px_0_0_hsl(var(--brand))] focus-visible:bg-accent focus-visible:outline-none"
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-accent hover:shadow-[inset_2px_0_0_hsl(var(--brand))] focus-visible:bg-accent focus-visible:outline-hidden"
           >
             <span className="min-w-0 flex-1 truncate font-mono text-[11px]">
               {selectorPreview(s)}

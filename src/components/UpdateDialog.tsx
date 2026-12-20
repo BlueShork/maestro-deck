@@ -41,7 +41,7 @@ export function UpdateDialog() {
             then the notes and the light call to action. */}
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-[101] flex max-h-[min(640px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="fixed left-1/2 top-1/2 z-[101] flex max-h-[min(640px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)] outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
           onPointerDownOutside={(e) => {
             if (busy) e.preventDefault();
           }}

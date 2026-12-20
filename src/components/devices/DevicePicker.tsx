@@ -139,7 +139,7 @@ export function DevicePicker() {
         <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/70 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="warm-bands fixed left-1/2 top-1/2 z-[101] flex h-[min(780px,calc(100vh-3rem))] w-[min(1180px,calc(100vw-3rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="warm-bands fixed left-1/2 top-1/2 z-[101] flex h-[min(780px,calc(100vh-3rem))] w-[min(1180px,calc(100vw-3rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)] outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           {/* Header: title cell, search, refresh, close — landing nav cells. */}
           <div className="flex h-16 shrink-0 items-stretch border-b border-border pt-1.5">
@@ -156,7 +156,7 @@ export function DevicePicker() {
                 onChange={(ev) => setQuery(ev.target.value)}
                 placeholder="Search name, OS, serial…"
                 aria-label="Search devices"
-                className="h-full w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                className="h-full w-full bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
               />
             </label>
             <button
@@ -310,7 +310,7 @@ function RailItem({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+        "flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
         active
           ? "bg-accent font-medium text-foreground shadow-[inset_2px_0_0_hsl(var(--brand))]"
           : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -361,7 +361,7 @@ function DeviceTile({ entry: e, onPick }: { entry: CatalogEntry; onPick: () => v
         type="button"
         onClick={onPick}
         disabled={!selectable || (pending && e.source === "local")}
-        className="flex flex-1 flex-col text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
+        className="flex flex-1 flex-col text-left focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
       >
         <div className="flex items-start justify-between gap-2 px-4 pt-4">
           <div className="flex flex-wrap gap-1">

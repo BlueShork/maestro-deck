@@ -156,7 +156,7 @@ export function TourOverlay() {
           <button
             type="button"
             onClick={skip}
-            className="text-xs text-muted-foreground underline decoration-brand underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="text-xs text-muted-foreground underline decoration-brand underline-offset-[3px] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
           >
             Skip tour
           </button>

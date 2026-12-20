@@ -55,7 +55,7 @@ export function LoginCard({ variant = "card" }: { variant?: "card" | "page" }) {
   };
 
   const inputClass = cn(
-    "w-full rounded-md border border-input bg-background px-3 outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand",
+    "w-full rounded-md border border-input bg-background px-3 outline-hidden transition-colors placeholder:text-muted-foreground focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand",
     page ? "h-11 text-sm" : "h-9 text-xs",
   );
 

@@ -357,7 +357,7 @@ function TreeItem({
                 <button
                   type="button"
                   onClick={() => setExpanded(node.path, !expanded)}
-                  className="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs text-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs text-foreground/90 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <PixelChevron
                     size={8}
@@ -498,7 +498,7 @@ function TreeItem({
               type="button"
               onClick={() => void openFlowFile(node.path)}
               className={cn(
-                "flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                "flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                 isActive ? "text-foreground" : "text-foreground/85",
               )}
               style={{ paddingLeft: `${depth * 14 + 26}px` }}
@@ -607,7 +607,7 @@ function NewItemInput({
         onKeyDown={onKeyDown}
         onBlur={() => (value.trim() ? commit(value) : cancel())}
         placeholder={placeholder}
-        className="mr-2 h-6 w-full border border-brand bg-background px-1.5 text-xs outline-none"
+        className="mr-2 h-6 w-full border border-brand bg-background px-1.5 text-xs outline-hidden"
       />
     </div>
   );

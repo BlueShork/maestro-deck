@@ -58,7 +58,7 @@ export function CloudPromoCard() {
       type="button"
       onClick={onClick}
       aria-label={promo.aria}
-      className="group flex w-full flex-col text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      className="group flex w-full flex-col text-left focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
     >
       {/* Three warm bands, the landing footer in miniature. */}
       <span aria-hidden className="flex flex-col">

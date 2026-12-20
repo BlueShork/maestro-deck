@@ -55,7 +55,7 @@ export function BillySettings() {
             onChange={(e) => setDraft(e.currentTarget.value)}
             spellCheck={false}
             aria-label="Billy system prompt"
-            className="h-80 w-full resize-y rounded-md border border-border bg-background px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-80 w-full resize-y rounded-md border border-border bg-background px-3 py-2 font-mono text-xs leading-relaxed outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           />
           <div className="flex gap-2">
             <Button size="sm" onClick={onSave} disabled={!dirty}>

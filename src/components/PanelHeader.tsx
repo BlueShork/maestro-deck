@@ -69,7 +69,7 @@ export const PanelAction = forwardRef<
     ref={ref}
     type="button"
     className={cn(
-      "relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
+      "relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
       wide ? "whitespace-nowrap px-3 text-xs font-medium" : "w-8",
       active && "bg-accent text-foreground shadow-[inset_0_-2px_0_hsl(var(--brand))]",
       className,

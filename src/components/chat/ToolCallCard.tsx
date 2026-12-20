@@ -178,7 +178,7 @@ export function ToolCallCard({ use, result }: ToolCallCardProps): ReactElement {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 font-mono text-[11px] transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 font-mono text-[11px] transition-colors duration-150 hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
       >
         <GlyphEl glyph={glyph} />
         <span className="text-muted-foreground">{label}</span>

@@ -21,7 +21,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
     >
       <button
         aria-label="New folder"
-        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
+        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
         title="New folder"
         type="button"
       >
@@ -51,7 +51,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
       </button>
       <button
         aria-label="New flow"
-        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
+        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
         title="New flow"
         type="button"
       >
@@ -84,7 +84,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
       </button>
       <button
         aria-label="Refresh workspace"
-        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
+        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
         title="Refresh"
         type="button"
       >
@@ -117,7 +117,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
       </button>
       <button
         aria-label="Close workspace"
-        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
+        class="relative flex items-center justify-center gap-1.5 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 w-8"
         title="Close workspace"
         type="button"
       >
@@ -214,7 +214,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
           style="padding-left: 10px;"
         >
           <button
-            class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs text-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs text-foreground/90 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
             type="button"
           >
             <svg
@@ -330,7 +330,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
                 class="absolute inset-y-0 left-0 w-0.5 bg-brand"
               />
               <button
-                class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring text-foreground"
+                class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring text-foreground"
                 style="padding-left: 40px;"
                 title="/ws/auth/login.yaml"
                 type="button"
@@ -412,7 +412,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
               style="padding-left: 24px;"
             >
               <button
-                class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs text-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs text-foreground/90 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                 type="button"
               >
                 <svg
@@ -527,7 +527,7 @@ exports[`WorkspaceTree > snapshot: a listed workspace with the open flow highlig
           data-state="closed"
         >
           <button
-            class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring text-foreground/85"
+            class="flex h-full min-w-0 flex-1 items-center gap-2 text-left text-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring text-foreground/85"
             style="padding-left: 26px;"
             title="/ws/smoke.yaml"
             type="button"
